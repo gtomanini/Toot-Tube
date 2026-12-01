@@ -3,14 +3,17 @@ import {
   DIFFICULTIES,
   FIXED_STEP,
   LEVELS,
+  LOOK_COUNT,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  MIN_BROADCAST_IMPACT,
   RACE_EVENT,
   assignSeats,
   buildWorld,
   createRun,
   handOverSeats,
   randomRoomCode,
+  sanitizeLook,
   stepRun,
   type Difficulty,
   type JoinOptions,
@@ -30,6 +33,8 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
   private joinOrder: string[] = [];
   private world: LevelWorld = buildWorld(LEVELS[0]!);
   private run: RunState | null = null;
+  /** Time of the last broadcast impact, to avoid flooding clients while scraping a bank. */
+  private lastImpactMs = 0;
 
   override messages = {
     hold: (client: Client, msg: unknown) => {
@@ -38,6 +43,10 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
       const s = this.state.seats[seat];
       if (!s || s.owner !== client.sessionId) return;
       s.holding = this.state.phase === 'playing' && on === true;
+    },
+    setLook: (client: Client, msg: unknown) => {
+      const player = this.state.players.get(client.sessionId);
+      if (player) player.look = sanitizeLook((msg as { look?: unknown } | null)?.look, player.look);
     },
     setDifficulty: (client: Client, msg: unknown) => {
       const difficulty = (msg as { difficulty?: unknown } | null)?.difficulty;
@@ -73,7 +82,8 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
   override onJoin(client: Client, options?: JoinOptions) {
     const raw = typeof options?.name === 'string' ? options.name : '';
     const name = raw.trim().slice(0, MAX_NAME_LENGTH) || `Player ${this.joinOrder.length + 1}`;
-    this.state.players.set(client.sessionId, new Player({ name }));
+    const look = sanitizeLook(options?.look, this.joinOrder.length % LOOK_COUNT);
+    this.state.players.set(client.sessionId, new Player({ name, look }));
     this.joinOrder.push(client.sessionId);
     if (!this.state.hostId) this.state.hostId = client.sessionId;
     if (this.state.phase === 'lobby') this.reassignSeats();
@@ -129,7 +139,11 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
     const inputs = this.state.seats.map((s) => s.holding);
     const cfg = DIFFICULTIES[this.state.difficulty as Difficulty] ?? DIFFICULTIES.normal;
     for (const e of stepRun(run, inputs, cfg, this.world, dt)) {
-      if (e.type === 'impact') continue;
+      if (e.type === 'impact') {
+        const now = Date.now();
+        if (e.speed < MIN_BROADCAST_IMPACT || now - this.lastImpactMs < 120) continue;
+        this.lastImpactMs = now;
+      }
       this.broadcast(RACE_EVENT, e satisfies RaceEventMessage);
       if (e.type === 'finish') {
         this.state.phase = 'finished';

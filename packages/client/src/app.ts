@@ -28,8 +28,8 @@ export class App {
         this.overlay.hide();
         this.startRace(new SoloDriver(LEVELS[0]!, () => this.showMenu()));
       },
-      create: (name) => this.connect(() => createRoom({ name })),
-      join: (code, name) => this.connect(() => joinRoom(code, { name })),
+      create: (name, look) => this.connect(() => createRoom({ name, look })),
+      join: (code, name, look) => this.connect(() => joinRoom(code, { name, look })),
     }, error);
   }
 
@@ -64,11 +64,12 @@ export class App {
       // Only rebuild the lobby when something it shows has changed.
       const seats = Array.from(state.seats).map((s) => s.owner).join();
       const names: string[] = [];
-      state.players.forEach((p, id) => names.push(`${id}:${p.name}`));
+      state.players.forEach((p, id) => names.push(`${id}:${p.name}:${p.look}`));
       const signature = `${state.hostId}|${state.difficulty}|${seats}|${names.join()}`;
       if (signature === this.lobbySignature) return;
       this.lobbySignature = signature;
       this.overlay.showLobby(state, room.sessionId, room.roomId, {
+        setLook: (look) => room.send('setLook', { look }),
         setDifficulty: (difficulty) => room.send('setDifficulty', { difficulty }),
         start: () => room.send('start', {}),
         leave: () => void room.leave(),

@@ -1,25 +1,31 @@
+import { LOOKS } from '../render/animals.ts';
+import { lookPreview } from '../render/looks.ts';
 import {
   DIFFICULTY_LABELS,
   GAME_NAME,
+  LOOK_COUNT,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   ROOM_CODE_LENGTH,
   SEAT_KEYS,
   normalizeRoomCode,
+  sanitizeLook,
   type Difficulty,
   type RoomStateView,
 } from '@toot/shared';
 
 const NAME_KEY = 'toot-tube:name';
+const LOOK_KEY = 'toot-tube:look';
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
 
 export interface MenuActions {
-  create(name: string): void;
-  join(code: string, name: string): void;
+  create(name: string, look: number): void;
+  join(code: string, name: string, look: number): void;
   solo(): void;
 }
 
 export interface LobbyActions {
+  setLook(look: number): void;
   setDifficulty(d: Difficulty): void;
   start(): void;
   leave(): void;
@@ -39,6 +45,39 @@ function saveName(name: string) {
   } catch {
     // Storage blocked: the name is just not remembered.
   }
+}
+
+/** The look this player picked last time (also used for solo races). */
+export function loadLook(): number {
+  try {
+    return sanitizeLook(Number(window.localStorage.getItem(LOOK_KEY) ?? 0));
+  } catch {
+    return 0;
+  }
+}
+
+function saveLook(look: number) {
+  try {
+    window.localStorage.setItem(LOOK_KEY, String(look));
+  } catch {
+    // Storage blocked: the look is just not remembered.
+  }
+}
+
+/** Row of animal buttons; the selected one is highlighted. */
+function lookPicker(selected: number, onPick: (look: number) => void): HTMLElement {
+  const row = el('div', { className: 'looks' });
+  for (let i = 0; i < LOOK_COUNT; i++) {
+    const b = el('button', { className: i === selected ? 'look selected' : 'look', title: LOOKS[i]?.name ?? '' }, [lookPreview(i, 40)]);
+    b.setAttribute('aria-label', LOOKS[i]?.name ?? `Animal ${i + 1}`);
+    b.addEventListener('click', () => {
+      saveLook(i);
+      row.querySelectorAll('.look').forEach((n, k) => n.classList.toggle('selected', k === i));
+      onPick(i);
+    });
+    row.append(b);
+  }
+  return row;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
@@ -78,8 +117,10 @@ export class Overlay {
       err.classList.add('info');
       fn();
     };
+    let look = loadLook();
+    const picker = lookPicker(look, (l) => { look = l; });
     const create = el('button', { className: 'primary', textContent: 'Create room' });
-    create.addEventListener('click', guard(() => actions.create(name.value.trim())));
+    create.addEventListener('click', guard(() => actions.create(name.value.trim(), look)));
     const join = el('button', { textContent: 'Join' });
     const doJoin = () => {
       if (normalizeRoomCode(code.value).length !== ROOM_CODE_LENGTH) {
@@ -87,7 +128,7 @@ export class Overlay {
         err.textContent = `Enter the ${ROOM_CODE_LENGTH}-letter room code.`;
         return;
       }
-      guard(() => actions.join(code.value, name.value.trim()))();
+      guard(() => actions.join(code.value, name.value.trim(), look))();
     };
     join.addEventListener('click', doJoin);
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
@@ -101,6 +142,7 @@ export class Overlay {
       el('h1', { textContent: GAME_NAME }),
       el('p', { className: 'tagline', textContent: 'Hold to fart. Steer the tube together.' }),
       el('label', {}, ['Name', name]),
+      el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), picker]),
       create,
       el('div', { className: 'divider', textContent: 'or join a friend' }),
       el('div', { className: 'row' }, [code, join]),
@@ -117,6 +159,7 @@ export class Overlay {
       const keys = Array.from(state.seats).map((s, i) => (s.owner === id ? SEAT_KEYS[i] : null)).filter(Boolean).join(' ');
       const tags = [id === me ? 'you' : '', id === state.hostId ? 'host' : ''].filter(Boolean).join(', ');
       players.push(el('li', {}, [
+        lookPreview(p.look ?? 0, 28),
         el('span', { className: 'name', textContent: p.name }),
         el('span', { className: 'tags', textContent: tags ? `(${tags})` : '' }),
         el('span', { className: 'keys', textContent: keys }),
@@ -149,6 +192,7 @@ export class Overlay {
       copy,
       el('h2', { textContent: `Players ${state.players.size}/${MAX_PLAYERS}` }),
       el('ul', { className: 'players' }, players),
+      el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), lookPicker(state.players.get(me)?.look ?? 0, (l) => actions.setLook(l))]),
       el('p', { className: 'hint', textContent: 'Each seat has its own key. Hold your keys to fart.' }),
       el('h2', { textContent: 'Difficulty' }),
       difficulty,

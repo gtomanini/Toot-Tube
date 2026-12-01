@@ -43,6 +43,11 @@
       #overlay .players li { display: flex; gap: 6px; align-items: baseline; background: #fff; border: 2px solid #2b2d42; border-radius: 8px; padding: 6px 10px; }
       #overlay .players .tags { color: #5a5d72; font-size: 13px; }
       #overlay .players .keys { margin-left: auto; font-weight: 700; letter-spacing: 2px; }
+      #overlay .field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+      #overlay .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      #overlay button.look { padding: 4px; display: flex; align-items: center; justify-content: center; }
+      #overlay button.look.selected { background: #ffe9a8; color: inherit; border-color: #e8483f; }
+      #overlay .players li canvas { align-self: center; flex-shrink: 0; }
     </style>
   </head>
   <body>

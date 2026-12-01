@@ -12,6 +12,8 @@ import {
 } from '@toot/shared';
 import type { GameRoom } from '../net.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
+import { seatLooks } from '../render/looks.ts';
+import type { AnimalLook } from '../render/animals.ts';
 
 /** How far behind the newest server state we draw, so we always have two states to blend. */
 const INTERP_DELAY_MS = 100;
@@ -125,6 +127,11 @@ export class OnlineDriver implements RaceDriver {
     if (mine) return { mine, holding: !!this.localHeld[index], label: SEAT_KEYS[index] ?? '' };
     const name = s?.owner ? this.state.players.get(s.owner)?.name ?? '' : '';
     return { mine, holding: !!s?.holding, label: name.slice(0, 10) };
+  }
+
+  looks(): AnimalLook[] {
+    const owners = Array.from(this.state.seats).map((s) => s.owner);
+    return seatLooks(owners, (id) => this.state.players.get(id)?.look);
   }
 
   private get isHost() {

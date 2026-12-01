@@ -3,6 +3,8 @@ import { LEVELS } from '@toot/shared';
 
 export const Player = schema({
   name: t.string(),
+  /** Animal look index (see LOOK_COUNT in shared). */
+  look: t.uint8().default(0),
 }, 'Player');
 
 export const Seat = schema({

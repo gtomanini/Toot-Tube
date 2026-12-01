@@ -13,6 +13,9 @@ import {
   type RunState,
 } from '@toot/shared';
 import type { RaceDriver, SeatView } from './driver.ts';
+import { seatLooks } from '../render/looks.ts';
+import { loadLook } from '../ui/overlay.ts';
+import type { AnimalLook } from '../render/animals.ts';
 
 /** Offline race: one person controls all 4 seats and the simulation runs in the browser. */
 export class SoloDriver implements RaceDriver {
@@ -52,6 +55,12 @@ export class SoloDriver implements RaceDriver {
 
   seat(index: number): SeatView {
     return { mine: true, holding: !!this.held[index], label: SEAT_KEYS[index] ?? '' };
+  }
+
+  private myLooks = seatLooks(['me', 'me', 'me', 'me'], () => loadLook());
+
+  looks(): AnimalLook[] {
+    return this.myLooks;
   }
 
   setDifficulty(d: Difficulty) {

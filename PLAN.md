@@ -198,12 +198,22 @@ Each stage ends with something playable and verifiable.
   - Not done yet: reconnecting after a dropped connection, and checking that a new random
     room code is not already in use (4 letters from 24 = 331,776 codes).
 
-### Stage 4 — Art and juice
+### Stage 4 — Art and juice ✅
 - Cats and dogs with coats chosen in the lobby, tail lifting, fart clouds, popping animation,
   water ripples.
 - Sounds: farts (several, pitch varying per animal), bounce, pop, checkpoint and victory.
   Use CC0 sounds or record/generate our own.
 - **Done when:** you want to show it to your friends.
+- Notes:
+  - 8 looks (4 cats, 4 dogs), picked in the menu (remembered) or in the lobby (`setLook`).
+    A player's extra seats get looks nobody picked ([looks.ts](packages/client/src/render/looks.ts)).
+  - Faces: animals blink now and then and squint while farting.
+  - Juice: wake rings behind the moving tube, a squash when it hits something, camera shake on
+    a pop.
+  - All sounds are synthesized with the Web Audio API in [sfx.ts](packages/client/src/audio/sfx.ts):
+    farts are a sawtooth with a fast volume flutter plus a little noise, pitched by animal
+    (cats higher, dogs lower). `M` mutes. The server now also broadcasts hard impacts (speed
+    ≥ 120, at most one per 120 ms) so everyone hears the thumps.
 
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),

@@ -12,7 +12,8 @@ import {
   type LevelData,
   type RunEvent,
 } from '@toot/shared';
-import { DEFAULT_LOOKS, drawAnimal } from '../render/animals.ts';
+import { drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
+import { sfx, type FartVoice } from '../audio/sfx.ts';
 import { drawRing } from '../render/ring.ts';
 import { drawLevel, makeWaveTexture, type LevelView } from '../render/level.ts';
 import { TuningPanel } from '../tuning.ts';
@@ -27,6 +28,21 @@ const PUFFS_PER_SECOND = 35;
 const PUFF_LIFE = 0.9;
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
 const TEXT_FONT = 'system-ui, sans-serif';
+/** Seconds between wake rings while the tube moves. */
+const RIPPLE_INTERVAL = 0.14;
+const RIPPLE_MIN_SPEED = 70;
+const RIPPLE_LIFE = 1.1;
+
+/** Fart pitch in Hz: cats are higher, dogs lower, and each coat a bit different. */
+function fartPitch(look: AnimalLook, seat: number) {
+  const variation = ((look.fur >> 4) % 7) * 4 + seat * 3;
+  return look.kind === 'cat' ? 150 + variation : 78 + variation * 0.6;
+}
+
+interface Ripple {
+  img: Phaser.GameObjects.Image;
+  life: number;
+}
 
 interface Puff {
   img: Phaser.GameObjects.Image;
@@ -67,6 +83,15 @@ export class GameScene extends Phaser.Scene {
   private shownCheckpoint = -1;
   private panel: TuningPanel | null = null;
 
+  private voices: (FartVoice | null)[] = [null, null, null, null];
+  /** time.now until which each animal keeps its eyes closed, and when it blinks next. */
+  private blinkUntil = [0, 0, 0, 0];
+  private nextBlink = [0, 0, 0, 0];
+  private ripples: Ripple[] = [];
+  private rippleCarry = 0;
+  /** Short squash of the tube after a hit (0 = none). */
+  private squash = 0;
+
   constructor() {
     super('game');
   }
@@ -82,6 +107,12 @@ export class GameScene extends Phaser.Scene {
     this.keysDown = [false, false, false, false];
     this.shownCheckpoint = -1;
     this.panel = null;
+    this.voices = [null, null, null, null];
+    this.blinkUntil = [0, 0, 0, 0];
+    this.nextBlink = [0, 0, 0, 0].map(() => 1000 + Math.random() * 3000);
+    this.ripples = [];
+    this.rippleCarry = 0;
+    this.squash = 0;
   }
 
   create() {
@@ -122,6 +153,7 @@ export class GameScene extends Phaser.Scene {
     });
     kb.on('keydown-L', () => this.driver.toLobby());
     kb.on('keydown-ESC', () => this.driver.leave());
+    kb.on('keydown-M', () => sfx.toggleMute());
 
     const solo = this.driver instanceof SoloDriver ? this.driver : null;
     if (solo) {
@@ -163,6 +195,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
       document.getElementById('tuning')?.remove();
+      this.stopVoices();
       this.driver.destroy();
     });
 
@@ -187,6 +220,7 @@ export class GameScene extends Phaser.Scene {
 
     this.renderRaft(dt);
     this.updatePuffs(dt);
+    this.updateRipples(dt);
 
     const cam = this.cameras.main;
     this.waves.tilePositionX = cam.scrollX;
@@ -196,7 +230,13 @@ export class GameScene extends Phaser.Scene {
 
   private onRunEvent(e: RunEvent) {
     switch (e.type) {
+      case 'impact':
+        sfx.thump(e.speed / 450);
+        this.squash = Math.max(this.squash, Math.min(0.14, e.speed / 2500));
+        break;
       case 'pop':
+        this.stopVoices();
+        sfx.pop();
         this.popBurst(e.x, e.y);
         this.showBanner('POP!', '#f2a5b4');
         this.cameras.main.shake(220, 0.008);
@@ -208,9 +248,12 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'checkpoint':
+        sfx.checkpoint();
         this.showBanner('Checkpoint!', '#8fe3b0');
         break;
       case 'finish':
+        this.stopVoices();
+        sfx.victory();
         this.showVictory(e.timeMs);
         break;
       default:
@@ -236,15 +279,35 @@ export class GameScene extends Phaser.Scene {
       this.raft.setScale(RAFT_SCALE * 0.6).setAlpha(0.55);
       this.raft.setRotation(body.angle + Math.sin(this.time.now / 25) * 0.08);
     } else {
-      this.raft.setScale(RAFT_SCALE).setAlpha(1).setRotation(body.angle);
+      // After a hit the tube squashes for a moment, then springs back.
+      this.squash *= Math.exp(-10 * dt);
+      const wobble = this.squash * Math.cos(this.time.now / 30);
+      this.raft.setScale(RAFT_SCALE * (1 + wobble), RAFT_SCALE * (1 - wobble)).setAlpha(1).setRotation(body.angle);
+      this.spawnRipples(dt);
     }
 
+    const looks = this.driver.looks();
+    const now = this.time.now;
     for (let seat = 0; seat < 4; seat++) {
       const info = this.driver.seat(seat);
+      const look = looks[seat]!;
+      const farting = info.holding && phase !== 'popped';
       const target = info.holding ? 1 : 0;
       this.lift[seat]! += (target - this.lift[seat]!) * Math.min(1, dt * 12);
-      const wiggle = info.holding ? Math.sin(this.time.now / 33) * 0.25 : 0;
-      drawAnimal(this.animals[seat]!, DEFAULT_LOOKS[seat]!, this.lift[seat]!, wiggle);
+      const wiggle = info.holding ? Math.sin(now / 33) * 0.25 : 0;
+
+      if (now > this.nextBlink[seat]!) {
+        this.blinkUntil[seat] = now + 120;
+        this.nextBlink[seat] = now + 2000 + Math.random() * 3500;
+      }
+      const face: Face = farting ? 'strain' : now < this.blinkUntil[seat]! ? 'blink' : 'open';
+      drawAnimal(this.animals[seat]!, look, this.lift[seat]!, wiggle, face);
+
+      if (farting && !this.voices[seat]) this.voices[seat] = sfx.fart(fartPitch(look, seat));
+      if (!farting && this.voices[seat]) {
+        this.voices[seat]!.stop();
+        this.voices[seat] = null;
+      }
 
       const o = seatOutward(body, seat);
       const label = this.labels[seat]!;
@@ -267,6 +330,7 @@ export class GameScene extends Phaser.Scene {
       `Time ${formatTime(d.timeMs())}   Checkpoint ${d.checkpoint() + 1}/${total}   Pops ${d.pops()}`,
       ...d.hudLines(),
     ];
+    lines.push(`M sound: ${sfx.isMuted ? 'off' : 'on'}`);
     if (d.phase() === 'ready') lines.push('Hold your keys to fart. The timer starts with the first fart.');
     const best = this.loadBest();
     if (best !== null) lines.push(`Best: ${formatTime(best)}`);
@@ -341,7 +405,49 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private stopVoices() {
+    for (let i = 0; i < 4; i++) {
+      this.voices[i]?.stop();
+      this.voices[i] = null;
+    }
+  }
+
+  /** Wake rings left behind on the water while the tube is moving. */
+  private spawnRipples(dt: number) {
+    const body = this.driver.body();
+    const speed = Math.hypot(body.vx, body.vy);
+    if (speed < RIPPLE_MIN_SPEED) {
+      this.rippleCarry = 0;
+      return;
+    }
+    this.rippleCarry += dt;
+    if (this.rippleCarry < RIPPLE_INTERVAL) return;
+    this.rippleCarry = 0;
+    const img = this.add.image(body.x, body.y, 'ring').setDepth(2.5).setScale(0.95);
+    this.ripples.push({ img, life: RIPPLE_LIFE });
+  }
+
+  private updateRipples(dt: number) {
+    for (const r of this.ripples) {
+      r.life -= dt;
+      const age = 1 - r.life / RIPPLE_LIFE;
+      r.img.setScale(0.95 + age * 0.7);
+      r.img.setAlpha(0.55 * (1 - age));
+    }
+    this.ripples = this.ripples.filter((r) => {
+      if (r.life > 0) return true;
+      r.img.destroy();
+      return false;
+    });
+  }
+
   private makePuffTextures() {
+    const ring = this.make.graphics({}, false);
+    ring.lineStyle(5, 0xd6f0fb);
+    ring.strokeCircle(RAFT_RADIUS + 8, RAFT_RADIUS + 8, RAFT_RADIUS + 2);
+    ring.generateTexture('ring', (RAFT_RADIUS + 8) * 2, (RAFT_RADIUS + 8) * 2);
+    ring.destroy();
+
     const g = this.make.graphics({}, false);
     g.fillStyle(0xc8d86a);
     g.fillCircle(16, 16, 14);

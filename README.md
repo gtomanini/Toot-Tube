@@ -5,16 +5,20 @@ the middle of a river, one on each side, facing the center. Each player has a si
 **hold to fart**. The fart works like a fan and pushes the tube the opposite way. The team has
 to coordinate to make it up the river without popping the tube on thorns and branches.
 
-> Status: **Stage 3 (online multiplayer)**. Up to 4 players race the first level, *Lazy
-> River*, together through a room code. Solo (offline) play is still available. Art and sound
-> come in Stage 4. See [PLAN.md](PLAN.md).
+> Status: **Stage 4 (art and sound)**. Up to 4 players race the first level, *Lazy River*,
+> together through a room code, each with the cat or dog they picked. Every sound is
+> synthesized in the browser. Solo (offline) play is still available. See [PLAN.md](PLAN.md).
 
 ## How to play
 
-1. Open the game, type your name and click **Create room**.
+1. Open the game, type your name, pick your animal (4 cats, 4 dogs) and click **Create room**.
 2. Share the 4-letter **room code** (or the invite link) with your friends. They type it and
    click **Join**.
-3. The host picks the difficulty and clicks **Start race**.
+3. Anyone can change their animal in the lobby. The host picks the difficulty and clicks
+   **Start race**.
+
+Your first seat shows the animal you picked. If you control more than one seat, the extra ones
+get animals nobody picked, so a solo player is not four identical cats.
 
 Seats are split among the players:
 
@@ -51,6 +55,7 @@ Each seat has its own fixed key. You only use the keys of your seats:
 | `R` | Host: race again from the start | Restart |
 | `L` | Host: back to the lobby | — |
 | `Esc` | Leave the room | Back to the menu |
+| `M` | Sound on/off (remembered) | Sound on/off (remembered) |
 | `1` `2` `3` `4` | — (the host picks in the lobby) | Difficulty: Easy, Normal, Hard, Chaos |
 | `T` | — | Physics tuning panel |
 
@@ -119,9 +124,10 @@ packages/
     levels/  Levels as JSON (river-01.json = Lazy River)
   server/    Multiplayer server (Colyseus): rooms with codes, lobby, authoritative physics
   client/    The game in the browser (Phaser 4 + Vite)
-    src/ui/      Menu and lobby (HTML over the game)
+    src/ui/      Menu and lobby (HTML over the game), animal picker
     src/race/    Race drivers: solo (local simulation) and online (server + interpolation)
-    src/render/  Vector drawing of the tube, the animals and the level
+    src/render/  Vector drawing of the tube, the 8 animals and the level
+    src/audio/   Synthesized sound effects (Web Audio API, no audio files)
     src/scenes/  Game scenes
 ```
 
@@ -143,6 +149,6 @@ The full roadmap, with the design decisions, is in [PLAN.md](PLAN.md). In short:
 2. ~~Offline prototype, to tune the physics~~ (still open to tuning)
 3. ~~Full level: hazards that pop the tube, checkpoints, finish line and timer~~
 4. ~~Online multiplayer with rooms and invite codes~~
-5. Art and sound (next)
-6. Refined difficulties
+5. ~~Art and sound~~
+6. Refined difficulties (next)
 7. Release

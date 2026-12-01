@@ -1,4 +1,5 @@
 import type { Difficulty, PhysicsConfig, RaftBody, RunEvent, RunPhase } from '@toot/shared';
+import type { AnimalLook } from '../render/animals.ts';
 
 export interface SeatView {
   /** Controlled by this player. */
@@ -25,6 +26,8 @@ export interface RaceDriver {
   difficulty(): Difficulty;
   cfg(): PhysicsConfig;
   seat(index: number): SeatView;
+  /** Animal drawn on each seat. */
+  looks(): AnimalLook[];
   /** Extra HUD lines for this mode. */
   hudLines(): string[];
   /** Line shown on the victory screen under the results. */

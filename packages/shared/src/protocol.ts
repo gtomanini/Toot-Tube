@@ -4,6 +4,12 @@ import type { RunEvent, RunPhase } from './run.ts';
 /** Room flow: lobby → playing → finished → (restart → playing) or (lobby). */
 export type RoomPhase = 'lobby' | 'playing' | 'finished';
 
+export interface PlayerView {
+  name: string;
+  /** Index into the client's animal looks (0 .. LOOK_COUNT - 1). */
+  look: number;
+}
+
 /** Plain shape of the synced room state, as the client reads it. */
 export interface RoomStateView {
   phase: RoomPhase;
@@ -16,13 +22,15 @@ export interface RoomStateView {
   pops: number;
   raft: { x: number; y: number; angle: number; vx: number; vy: number; va: number };
   seats: ArrayLike<{ owner: string; holding: boolean }> & Iterable<{ owner: string; holding: boolean }>;
-  players: { get(id: string): { name: string } | undefined; forEach(cb: (p: { name: string }, id: string) => void): void; size: number };
+  players: { get(id: string): PlayerView | undefined; forEach(cb: (p: PlayerView, id: string) => void): void; size: number };
 }
 
 /** Client → server messages. */
 export interface ClientMessages {
   /** Start or stop farting on one of your seats. */
   hold: { seat: number; on: boolean };
+  /** Pick your animal and coat. */
+  setLook: { look: number };
   /** Host only. */
   setDifficulty: { difficulty: Difficulty };
   /** Host only: lobby → race. */
@@ -33,12 +41,23 @@ export interface ClientMessages {
   lobby: Record<string, never>;
 }
 
-/** Server → client: race events (pop, checkpoint, finish...). Impacts are not sent. */
+/** Server → client: race events (pop, checkpoint, finish, hard impacts...). */
 export const RACE_EVENT = 'race';
-export type RaceEventMessage = Exclude<RunEvent, { type: 'impact' }>;
+export type RaceEventMessage = RunEvent;
+
+/** Impacts slower than this are not broadcast (they are too soft to hear). */
+export const MIN_BROADCAST_IMPACT = 120;
+
+/** Number of animal looks (4 cats and 4 dogs). The visuals live in the client. */
+export const LOOK_COUNT = 8;
 
 export interface JoinOptions {
   name?: string;
+  look?: number;
+}
+
+export function sanitizeLook(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < LOOK_COUNT ? value : fallback;
 }
 
 export const MAX_NAME_LENGTH = 16;
