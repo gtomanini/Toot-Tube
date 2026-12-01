@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toot Tube</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #1d3b4f; }
+      #game { width: 100%; height: 100%; }
+      #tuning { position: fixed; top: 12px; right: 12px; width: 260px; padding: 12px 14px; background: rgba(43,45,66,0.92); color: #f4f1ea; font: 13px system-ui, sans-serif; border-radius: 10px; display: none; }
+      #tuning.open { display: block; }
+      #tuning h3 { margin: 0 0 8px; font-size: 14px; }
+      #tuning label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 8px; }
+      #tuning input { grid-column: 1 / -1; width: 100%; }
+      #tuning .val { color: #e8d84a; }
+      #tuning pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; margin: 4px 0 0; color: #c3c7cc; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

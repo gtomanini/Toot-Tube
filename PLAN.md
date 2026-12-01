@@ -1,0 +1,215 @@
+# MVP plan — Toot Tube
+
+A top-down 2D online co-op game for up to 4 players. The players are cats and dogs sitting on a
+round inner tube in a river. Each one has a single action: **hold to fart**. The fart works like
+a fan and pushes the tube the opposite way.
+
+> This is an original game, with its own name, characters and art. The mechanics are inspired
+> by the genre, but we do not copy the name, art, music or levels of any existing game.
+
+---
+
+## 1. Rules and design decisions
+
+| Topic | Decision |
+|---|---|
+| Players | 1 to 4, online |
+| Seats | 4 fixed seats on the tube (top, right, bottom, left), facing the center |
+| Action | Hold the button = continuous push while it is held |
+| Fart direction | Straight out of the tube (pushes without spinning). Angled farts only on Hard and Chaos |
+| Gas | Unlimited |
+| River current | None. The tube only moves by farting |
+| Failure | The tube pops and goes back to the last checkpoint |
+| Fewer than 4 players | Seats are split among the humans, no bots (see 1.1) |
+| Art | Simple vector with a dark outline; cats and dogs with selectable coats |
+| Language | Everything in English (UI, code, docs) |
+
+### 1.1 Seat assignment
+
+Seats are numbered 0 = top, 1 = right, 2 = bottom, 3 = left.
+
+| Players | Split |
+|---|---|
+| 1 | P1: 0, 1, 2, 3 |
+| 2 | P1: 0 + 1 · P2: 2 + 3 (neighbors, so each one can go diagonally) |
+| 3 | P1: 0 + 1 · P2: 2 · P3: 3 (the first to join gets 2) |
+| 4 | One seat each |
+
+If someone leaves mid-game, their seats go to the player in the neighboring seat. The game does
+not stop.
+
+### 1.2 Controls (keyboard, for the MVP)
+
+Each seat has its own fixed key in WASD:
+
+| Seat | Key |
+|---|---|
+| 0 · top | `W` |
+| 1 · right | `D` |
+| 2 · bottom | `S` |
+| 3 · left | `A` |
+
+Each player only uses the keys of their own seats: one key with 1 seat, two with 2, all four
+when playing alone. The key belongs to the seat, not to a screen direction. When the tube spins,
+the `W` animal may end up at the bottom of the screen, so each animal shows its key label.
+Touch controls for phones come after the MVP.
+
+### 1.3 Difficulty levels
+
+Every value lives in a config file ([config.ts](packages/shared/src/config.ts)), so we can tune
+by playing.
+
+| | Easy | Normal | Hard | Chaos |
+|---|---|---|---|---|
+| Fart angle | 0° | 0° | 12° (pushes **and** spins) | 20° (pushes **and** spins) |
+| Fart thrust | high | medium | medium | medium |
+| Water drag | high (tube stops quickly) | medium | medium | low (tube slides) |
+| Bounce off rocks | soft | medium | medium | strong |
+| Hazards that pop the tube | fewer | default | default | more |
+
+**Hard** only changes the fart direction. **Chaos** combines angled farts with slippery water,
+strong bounces and more hazards.
+
+---
+
+## 2. Tech
+
+| Part | Choice |
+|---|---|
+| Language | TypeScript everywhere |
+| Client | Phaser 4 + Vite 8 (runs in the browser) |
+| Server | Node.js + Colyseus 0.18 (`@colyseus/core` + `ws-transport` + `schema`) |
+| Node | v26 (pinned in `.nvmrc`) |
+| Physics | Small and custom, in the shared package (a circle against circles and segments) |
+| Levels | JSON files. Later, if needed, the Tiled editor |
+| Repo layout | Monorepo with npm workspaces |
+
+### 2.1 Network architecture
+
+- **The server is authoritative.** It runs the simulation at 60 Hz and sends state at ~20 Hz.
+- **The client only sends input:** `{ seat, holding: true | false }` when a key is pressed or
+  released. Never positions.
+- **The client interpolates** the tube between the last two received states, with a deliberate
+  ~100 ms delay to keep it smooth.
+- **Instant local feedback:** when you press, your animal's tail, cloud and sound start right
+  away, without waiting for the server. Only the tube movement comes from the server.
+- **Physics lives in the `shared` package**, so the client can run it alone in Stage 1 (offline
+  prototype) and, if ever needed, do client-side prediction.
+
+### 2.2 Room state (Colyseus schema)
+
+```
+RoomState
+  phase: "lobby" | "playing" | "finished"
+  difficulty: "easy" | "normal" | "hard" | "chaos"
+  levelId: string
+  timeMs: number
+  checkpoint: number
+  raft: { x, y, angle, vx, vy, va, popped: boolean }
+  seats[4]: { owner: sessionId | "", holding: boolean }
+  players: Map<sessionId, { name, animal: "cat" | "dog", fur: number, ready: boolean }>
+```
+
+**Client-to-server messages:** `hold {seat, on}`, `setProfile {name, animal, fur}`, `ready`,
+`setDifficulty` (host only), `start` (host only).
+
+### 2.3 Tube physics model
+
+- Circular body with position, velocity, angle and angular velocity.
+- Each holding seat applies a force `F` in the direction `-(seat's outward direction)`, taking
+  the tube's current rotation into account. On Hard and Chaos that direction is tilted by the
+  configured angle, which creates torque.
+- Linear and angular drag simulate the water.
+- Collision with rocks and banks: the tube bounces (restitution) and tangential friction spins
+  it. This is the main source of rotation on Easy and Normal.
+- Touching a sharp hazard: the tube pops, plays a short animation and goes back to the
+  checkpoint with zero velocity.
+
+---
+
+## 3. Folder structure
+
+```
+toot-tube/
+  package.json            # workspaces
+  packages/
+    shared/               # physics, constants, types, level format
+      src/physics.ts
+      src/config.ts       # thrust, drag, difficulties
+      src/level.ts        # types + helpers
+      src/seats.ts        # seat assignment rule (Stage 3)
+      levels/             # levels as JSON
+    server/               # Colyseus
+      src/index.ts
+      src/RaftRoom.ts
+      src/schema.ts
+    client/               # Phaser + Vite
+      index.html
+      src/main.ts
+      src/scenes/Menu.ts  # create or join a room (Stage 3)
+      src/scenes/Lobby.ts # pick animal, ready, difficulty (Stage 3)
+      src/scenes/Game.ts
+      src/render/         # vector drawing: tube, animals, farts, river
+      src/net.ts
+```
+
+---
+
+## 4. Stages
+
+Each stage ends with something playable and verifiable.
+
+### Stage 0 — Setup ✅
+- Create the monorepo, set up TypeScript, Vite and the `dev` scripts.
+- **Done when:** `npm run dev` starts client and server and the browser shows a blank screen.
+
+### Stage 1 — Offline prototype (find the fun) 🧪 implemented, needs playtesting
+- Physics in `shared`, a tube with 4 seats controlled by `W` `D` `S` `A`, a following camera,
+  a test level with banks and rocks.
+- Tune thrust, drag and bounce until it feels good to control. Press `T` in game for the
+  tuning panel.
+- **Done when:** you can get through the test level alone and the controls are fun.
+  This is the most important stage: if it isn't fun here, no amount of networking will save it.
+
+### Stage 2 — Full level
+- Sharp hazards (popping), checkpoints, finish line, timer, victory screen.
+- JSON level format and a first real level (`river-01`).
+- **Done when:** you can play start to finish, pop, and go back to the checkpoint.
+
+### Stage 3 — Online
+- Colyseus server running the simulation, rooms with a 4-letter code, joining by code.
+- Seat assignment, controls per number of seats, interpolation, instant local feedback.
+- Leaving mid-game hands the seats over.
+- **Done when:** 4 browser tabs play together, including with 150 ms of simulated latency.
+
+### Stage 4 — Art and juice
+- Cats and dogs with coats chosen in the lobby, tail lifting, fart clouds, popping animation,
+  water ripples.
+- Sounds: farts (several, pitch varying per animal), bounce, pop, checkpoint and victory.
+  Use CC0 sounds or record/generate our own.
+- **Done when:** you want to show it to your friends.
+
+### Stage 5 — Difficulties
+- Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
+  chosen by the host in the lobby.
+- **Done when:** all four levels are playable and each one is clearly harder than the last.
+
+### Stage 6 — Release
+- The client is static: it can be served by the local Apache or any static host.
+- The server goes to Fly.io, Render or a VPS, over `wss://`.
+- **Done when:** friends play through a link, from different homes.
+
+---
+
+## 5. Out of the MVP (ideas for later)
+
+- Touch controls on phones and gamepad support
+- More levels, whirlpools, moving logs, alligators
+- Emotes and quick pings ("me!", "wait!")
+- Best-time leaderboard per level
+- More animals and accessories (hats, glasses)
+
+## 6. Open questions
+
+- Where to host the server (decide in Stage 6)
+- Whether cats and dogs get different fart sounds or strength, or only different looks
