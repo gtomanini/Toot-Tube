@@ -7,6 +7,8 @@ export interface SeatView {
   holding: boolean;
   /** Key letter for my seats, player name for the others. */
   label: string;
+  /** The seat's player is talking in the voice chat. */
+  speaking?: boolean;
 }
 
 /**

@@ -4,7 +4,8 @@ import { GAME_NAME, ROOM_NAME, SERVER_PORT } from '@toot/shared';
 import { RaftRoom } from './RaftRoom.ts';
 
 const server = defineServer({
-  transport: new WebSocketTransport(),
+  // The default 4 KB limit disconnects a player whose WebRTC offer (SDP) is larger than that.
+  transport: new WebSocketTransport({ maxPayload: 32 * 1024 }),
   rooms: {
     [ROOM_NAME]: defineRoom(RaftRoom),
   },

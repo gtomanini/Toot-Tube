@@ -24,7 +24,20 @@ export interface MenuActions {
   solo(): void;
 }
 
+/** What the lobby shows about the voice chat. */
+export interface VoiceView {
+  supported: boolean;
+  joined: boolean;
+  micMuted: boolean;
+  error: string;
+  isPeerMuted(id: string): boolean;
+}
+
 export interface LobbyActions {
+  joinVoice(): void;
+  leaveVoice(): void;
+  toggleMic(): void;
+  togglePeer(id: string): void;
   setLook(look: number): void;
   setDifficulty(d: Difficulty): void;
   start(): void;
@@ -152,19 +165,47 @@ export class Overlay {
     (urlCode ? code : name).focus();
   }
 
-  showLobby(state: RoomStateView, me: string, roomId: string, actions: LobbyActions) {
+  showLobby(state: RoomStateView, me: string, roomId: string, voice: VoiceView, actions: LobbyActions) {
     const isHost = state.hostId === me;
     const players: HTMLElement[] = [];
     state.players.forEach((p, id) => {
       const keys = Array.from(state.seats).map((s, i) => (s.owner === id ? SEAT_KEYS[i] : null)).filter(Boolean).join(' ');
       const tags = [id === me ? 'you' : '', id === state.hostId ? 'host' : ''].filter(Boolean).join(', ');
-      players.push(el('li', {}, [
+      const voiceTag = !p.voice ? '' : p.micMuted ? 'mic off' : 'voice';
+      const row = el('li', {}, [
         lookPreview(p.look ?? 0, 28),
         el('span', { className: 'name', textContent: p.name }),
         el('span', { className: 'tags', textContent: tags ? `(${tags})` : '' }),
+        el('span', { className: p.micMuted ? 'voice-tag off' : 'voice-tag', textContent: voiceTag }),
         el('span', { className: 'keys', textContent: keys }),
-      ]));
+      ]);
+      row.dataset.id = id;
+      // You can silence another player, for you only.
+      if (id !== me && p.voice && voice.joined) {
+        const muted = voice.isPeerMuted(id);
+        const b = el('button', { className: 'ghost tiny', textContent: muted ? 'Unmute' : 'Mute' });
+        b.addEventListener('click', () => actions.togglePeer(id));
+        row.append(b);
+      }
+      players.push(row);
     });
+
+    const voiceRow: Node[] = [];
+    if (!voice.supported) {
+      voiceRow.push(el('p', { className: 'hint', textContent: 'Voice chat needs the game to be opened over HTTPS or on localhost.' }));
+    } else if (!voice.joined) {
+      const join = el('button', { textContent: 'Join voice chat' });
+      join.addEventListener('click', () => actions.joinVoice());
+      voiceRow.push(join);
+    } else {
+      const mic = el('button', { textContent: voice.micMuted ? 'Unmute mic (V)' : 'Mute mic (V)' });
+      if (voice.micMuted) mic.classList.add('selected');
+      mic.addEventListener('click', () => actions.toggleMic());
+      const leaveVoice = el('button', { className: 'ghost', textContent: 'Leave voice' });
+      leaveVoice.addEventListener('click', () => actions.leaveVoice());
+      voiceRow.push(el('div', { className: 'row voice-row' }, [mic, leaveVoice]));
+    }
+    if (voice.error) voiceRow.push(el('p', { className: 'error', textContent: voice.error }));
 
     const difficulty = el('div', { className: 'row segmented' }, DIFFICULTY_ORDER.map((d) => {
       const b = el('button', { textContent: DIFFICULTY_LABELS[d], disabled: !isHost });
@@ -192,6 +233,7 @@ export class Overlay {
       copy,
       el('h2', { textContent: `Players ${state.players.size}/${MAX_PLAYERS}` }),
       el('ul', { className: 'players' }, players),
+      ...voiceRow,
       el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), lookPicker(state.players.get(me)?.look ?? 0, (l) => actions.setLook(l))]),
       el('p', { className: 'hint', textContent: 'Each seat has its own key. Hold your keys to fart.' }),
       el('h2', { textContent: 'Difficulty' }),
@@ -199,6 +241,13 @@ export class Overlay {
       start,
       leave,
     ]);
+  }
+
+  /** Lights up the lobby rows of players who are talking (called a few times per second). */
+  updateSpeaking(isSpeaking: (id: string) => boolean) {
+    this.root.querySelectorAll<HTMLElement>('.players li[data-id]').forEach((li) => {
+      li.classList.toggle('speaking', isSpeaking(li.dataset.id ?? ''));
+    });
   }
 
   private render(children: Node[]) {

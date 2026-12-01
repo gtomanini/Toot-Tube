@@ -5,6 +5,8 @@ export const Player = schema({
   name: t.string(),
   /** Animal look index (see LOOK_COUNT in shared). */
   look: t.uint8().default(0),
+  voice: t.boolean().default(false),
+  micMuted: t.boolean().default(false),
 }, 'Player');
 
 export const Seat = schema({

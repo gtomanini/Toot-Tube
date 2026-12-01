@@ -17,6 +17,23 @@ to coordinate to make it up the river without popping the tube on thorns and bra
 3. Anyone can change their animal in the lobby. The host picks the difficulty and clicks
    **Start race**.
 
+### Voice chat
+
+Click **Join voice chat** in the lobby to talk with the other players; the browser asks for
+microphone access. The mic is open (no push-to-talk): press `V` at any time, in the lobby or
+during a race, to mute or unmute it. Players who are talking light up in the lobby list and
+next to their animals on the tube, and you can mute any other player just for yourself.
+
+- Voice goes **directly between players** (WebRTC, peer to peer); the game server only relays
+  the small messages that connect them. Each player can see the others' IP addresses, as in
+  any peer-to-peer call.
+- Browsers only allow the microphone on **localhost or HTTPS**. Over `npm run dev:lan`
+  (plain http) voice chat is not available; it comes with HTTPS in Stage 6.
+- A public STUN server (Google's) is used to get through home routers. Some networks
+  (mobile carriers, offices) also need a TURN relay server, planned for Stage 6. You can set
+  your own with `VITE_ICE_SERVERS` (see below).
+- The browser pane inside some apps blocks the microphone; use a regular browser.
+
 Your first seat shows the animal you picked. If you control more than one seat, the extra ones
 get animals nobody picked, so a solo player is not four identical cats.
 
@@ -56,6 +73,7 @@ Each seat has its own fixed key. You only use the keys of your seats:
 | `L` | Host: back to the lobby | — |
 | `Esc` | Leave the room | Back to the menu |
 | `M` | Sound on/off (remembered) | Sound on/off (remembered) |
+| `V` | Mute/unmute your microphone (voice chat) | — |
 | `1` `2` `3` `4` | — (the host picks in the lobby) | Difficulty: Easy, Normal, Hard, Chaos |
 | `T` | — | Physics tuning panel |
 
@@ -106,6 +124,12 @@ firewall must allow that port. Playing over the internet comes in Stage 6.
 | `GAME_SERVER_PORT` | `2567` | Port of the game server |
 | `COLYSEUS_LATENCY` | — | Simulated round-trip latency in ms, for testing (e.g. `150`) |
 
+Client setting (read by Vite at build/dev time):
+
+| Environment variable | Default | What it does |
+|---|---|---|
+| `VITE_ICE_SERVERS` | Google STUN | JSON list of WebRTC ICE servers for voice chat, e.g. `[{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]` |
+
 ## Scripts
 
 | Command | What it does |
@@ -128,6 +152,7 @@ packages/
     src/race/    Race drivers: solo (local simulation) and online (server + interpolation)
     src/render/  Vector drawing of the tube, the 8 animals and the level
     src/audio/   Synthesized sound effects (Web Audio API, no audio files)
+    src/voice/   Voice chat (WebRTC mesh, signaling through the game server)
     src/scenes/  Game scenes
 ```
 

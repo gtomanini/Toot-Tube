@@ -14,6 +14,7 @@ import type { GameRoom } from '../net.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
 import { seatLooks } from '../render/looks.ts';
 import type { AnimalLook } from '../render/animals.ts';
+import type { VoiceChat } from '../voice/voice.ts';
 
 /** How far behind the newest server state we draw, so we always have two states to blend. */
 const INTERP_DELAY_MS = 100;
@@ -43,7 +44,7 @@ export class OnlineDriver implements RaceDriver {
   private unsubscribeEvents: () => void;
   private readonly onState = () => this.pushSnapshot();
 
-  constructor(private room: GameRoom) {
+  constructor(private room: GameRoom, private voice: VoiceChat | null = null) {
     this.room.onStateChange(this.onState);
     this.unsubscribeEvents = this.room.onMessage(RACE_EVENT, (e: RaceEventMessage) => {
       // A respawn teleports the tube: do not blend across the jump.
@@ -124,9 +125,10 @@ export class OnlineDriver implements RaceDriver {
   seat(index: number): SeatView {
     const s = this.state.seats[index];
     const mine = this.isMine(index);
-    if (mine) return { mine, holding: !!this.localHeld[index], label: SEAT_KEYS[index] ?? '' };
+    const speaking = !!s?.owner && !!this.voice?.isSpeaking(s.owner);
+    if (mine) return { mine, holding: !!this.localHeld[index], label: SEAT_KEYS[index] ?? '', speaking };
     const name = s?.owner ? this.state.players.get(s.owner)?.name ?? '' : '';
-    return { mine, holding: !!s?.holding, label: name.slice(0, 10) };
+    return { mine, holding: !!s?.holding, label: name.slice(0, 10), speaking };
   }
 
   looks(): AnimalLook[] {
@@ -142,6 +144,8 @@ export class OnlineDriver implements RaceDriver {
     const keys = [0, 1, 2, 3].filter((i) => this.isMine(i)).map((i) => SEAT_KEYS[i]).join(' ');
     const lines = [`Room ${this.room.roomId} · ${this.state.players.size} players · your keys: ${keys || 'none'}`];
     lines.push(this.isHost ? 'Host: R restart · L lobby · Esc leave' : 'Esc leave');
+    if (this.voice?.joined) lines.push(`Voice: mic ${this.voice.isMicMuted ? 'muted' : 'on'} · V to ${this.voice.isMicMuted ? 'unmute' : 'mute'}`);
+    else lines.push('Voice: off (join it in the lobby)');
     return lines;
   }
 

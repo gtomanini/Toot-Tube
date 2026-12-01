@@ -315,7 +315,9 @@ export class GameScene extends Phaser.Scene {
       label.setPosition(body.x + o.x * dist, body.y + o.y * dist);
       label.setText(info.label);
       label.setFontSize(info.mine ? 22 : 15);
-      label.setColor(info.mine ? (info.holding ? '#e8d84a' : '#f4f1ea') : '#cfe8f7');
+      // Talking players glow green; your own keys turn yellow while you hold them.
+      label.setColor(info.speaking && !info.mine ? '#8fe3b0' : info.mine ? (info.holding ? '#e8d84a' : '#f4f1ea') : '#cfe8f7');
+      label.setScale(info.speaking && !info.mine ? 1.15 : 1);
       label.setVisible(phase !== 'popped' && info.label !== '');
 
       if (info.holding && phase !== 'popped') this.emitPuffs(seat, dt);

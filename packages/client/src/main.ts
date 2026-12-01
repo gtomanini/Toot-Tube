@@ -16,4 +16,9 @@ const game = new Phaser.Game({
   scene: [BackdropScene, GameScene],
 });
 
-game.events.once(Phaser.Core.Events.READY, () => new App(game).start());
+game.events.once(Phaser.Core.Events.READY, () => {
+  const app = new App(game);
+  // Dev-only hook for debugging from the browser console.
+  if (import.meta.env.DEV) (window as unknown as { __app: App }).__app = app;
+  app.start();
+});

@@ -215,6 +215,21 @@ Each stage ends with something playable and verifiable.
     (cats higher, dogs lower). `M` mutes. The server now also broadcasts hard impacts (speed
     ≥ 120, at most one per 120 ms) so everyone hears the thumps.
 
+### Extra — Voice chat ✅
+- Added between Stages 4 and 5 so players can coordinate by talking.
+- Opt-in "Join voice chat" in the lobby; open mic, `V` mutes/unmutes (lobby and race).
+- WebRTC full mesh (max 6 connections for 4 players) in
+  [voice.ts](packages/client/src/voice/voice.ts). The game server relays signaling
+  (`signal` messages, max 16 KB) and syncs `voice` / `micMuted` per player. The player with
+  the smaller session id makes the offer, so both sides never call at once.
+- The WebSocket transport's max payload was raised from the 4 KB default to 32 KB: a WebRTC
+  offer can be bigger than 4 KB, and going over the limit disconnects the player.
+- Talking players light up in the lobby and on the tube (audio level from an AnalyserNode).
+  Each player can mute others locally.
+- Needs HTTPS or localhost for the microphone. Uses Google's public STUN by default;
+  `VITE_ICE_SERVERS` overrides it. **Stage 6 must add HTTPS and a TURN server** (coturn or a
+  hosted service) for players behind strict NATs.
+
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
   chosen by the host in the lobby.
@@ -223,6 +238,8 @@ Each stage ends with something playable and verifiable.
 ### Stage 6 — Release
 - The client is static: it can be served by the local Apache or any static host.
 - The server goes to Fly.io, Render or a VPS, over `wss://`.
+- HTTPS for the client (needed for the voice chat microphone) and a TURN server for voice.
+- Map the host's port variable to `GAME_SERVER_PORT`.
 - **Done when:** friends play through a link, from different homes.
 
 ---

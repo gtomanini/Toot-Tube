@@ -7,7 +7,9 @@ import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_BROADCAST_IMPACT,
+  MAX_SIGNAL_BYTES,
   RACE_EVENT,
+  SIGNAL,
   assignSeats,
   buildWorld,
   createRun,
@@ -47,6 +49,29 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
     setLook: (client: Client, msg: unknown) => {
       const player = this.state.players.get(client.sessionId);
       if (player) player.look = sanitizeLook((msg as { look?: unknown } | null)?.look, player.look);
+    },
+    voiceJoin: (client: Client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (player) player.voice = true;
+    },
+    voiceLeave: (client: Client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (player) {
+        player.voice = false;
+        player.micMuted = false;
+      }
+    },
+    voiceMute: (client: Client, msg: unknown) => {
+      const player = this.state.players.get(client.sessionId);
+      if (player) player.micMuted = (msg as { muted?: unknown } | null)?.muted === true;
+    },
+    // WebRTC signaling (offers, answers, ICE candidates) between two players of this room.
+    signal: (client: Client, msg: unknown) => {
+      const { to, data } = (msg ?? {}) as { to?: unknown; data?: unknown };
+      if (typeof to !== 'string' || to === client.sessionId || data === undefined) return;
+      if (JSON.stringify(data).length > MAX_SIGNAL_BYTES) return;
+      const target = this.clients.find((c) => c.sessionId === to);
+      target?.send(SIGNAL, { from: client.sessionId, data });
     },
     setDifficulty: (client: Client, msg: unknown) => {
       const difficulty = (msg as { difficulty?: unknown } | null)?.difficulty;

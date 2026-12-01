@@ -8,6 +8,10 @@ export interface PlayerView {
   name: string;
   /** Index into the client's animal looks (0 .. LOOK_COUNT - 1). */
   look: number;
+  /** Joined the voice chat. */
+  voice: boolean;
+  /** Muted their own microphone. */
+  micMuted: boolean;
 }
 
 /** Plain shape of the synced room state, as the client reads it. */
@@ -31,6 +35,12 @@ export interface ClientMessages {
   hold: { seat: number; on: boolean };
   /** Pick your animal and coat. */
   setLook: { look: number };
+  /** Voice chat: join, leave, mute your microphone. */
+  voiceJoin: Record<string, never>;
+  voiceLeave: Record<string, never>;
+  voiceMute: { muted: boolean };
+  /** WebRTC signaling for another player, relayed by the server as-is. */
+  signal: { to: string; data: unknown };
   /** Host only. */
   setDifficulty: { difficulty: Difficulty };
   /** Host only: lobby → race. */
@@ -44,6 +54,15 @@ export interface ClientMessages {
 /** Server → client: race events (pop, checkpoint, finish, hard impacts...). */
 export const RACE_EVENT = 'race';
 export type RaceEventMessage = RunEvent;
+
+/** Server → client: a WebRTC signaling message from another player. */
+export const SIGNAL = 'signal';
+export interface SignalMessage {
+  from: string;
+  data: unknown;
+}
+/** Largest signaling payload the server relays (SDP offers are a few KB). */
+export const MAX_SIGNAL_BYTES = 16_000;
 
 /** Impacts slower than this are not broadcast (they are too soft to hear). */
 export const MIN_BROADCAST_IMPACT = 120;
