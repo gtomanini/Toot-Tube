@@ -5,6 +5,10 @@ the middle of a river, one on each side, facing the center. Each player has a si
 **hold to fart**. The fart works like a fan and pushes the tube the opposite way. The team has
 to coordinate to make it up the river without popping the tube on thorns and branches.
 
+**Play it now: [toot-tube.onrender.com](https://toot-tube.onrender.com/)** — on a computer or
+a phone (landscape works best). The server runs on Render's free plan, so if nobody played for
+a while the first connection can take up to a minute.
+
 > Status: **Stage 4 (art and sound)**. Up to 4 players race the first level, *Lazy River*,
 > together through a room code, each with the cat or dog they picked. Every sound is
 > synthesized in the browser. Solo (offline) play is still available. See [PLAN.md](PLAN.md).
