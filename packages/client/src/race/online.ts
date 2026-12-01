@@ -153,6 +153,14 @@ export class OnlineDriver implements RaceDriver {
     return this.isHost ? 'R to race again · L back to the lobby' : 'Waiting for the host...';
   }
 
+  canRestart() { return this.isHost; }
+  canGoToLobby() { return this.isHost; }
+  micState() {
+    if (!this.voice?.joined) return 'none' as const;
+    return this.voice.isMicMuted ? 'muted' as const : 'on' as const;
+  }
+  toggleMic() { this.voice?.toggleMic(); }
+
   restart() {
     if (this.isHost) this.room.send('restart', {});
   }

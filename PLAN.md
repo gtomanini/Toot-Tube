@@ -230,6 +230,19 @@ Each stage ends with something playable and verifiable.
   `VITE_ICE_SERVERS` overrides it. **Stage 6 must add HTTPS and a TURN server** (coturn or a
   hosted service) for players behind strict NATs.
 
+### Extra — Touch controls ✅
+- Phones and tablets get on-screen buttons, one per seat the player controls, built from
+  pointer events with pointer capture so several fingers can hold different buttons
+  ([touch.ts](packages/client/src/ui/touch.ts)). Shown when the pointer is coarse, or with
+  `?touch=1`.
+- A top bar replaces the keys: Menu/Leave, Restart, Lobby (host), difficulty (solo), Sound, Mic.
+- The world camera zooms out on small screens (about 900×650 world units visible, never
+  zooming in); a second camera draws the HUD so it keeps its size.
+- No pinch zoom or page scrolling during play; 16 px inputs so iOS does not zoom on focus;
+  a hint suggests landscape in portrait.
+- Tested by emulating phone sizes and touch in the browser pane; still to test on real
+  devices (iPhone Safari and Android Chrome) once deployed.
+
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
   chosen by the host in the lobby.
@@ -248,7 +261,7 @@ Each stage ends with something playable and verifiable.
 
 ## 5. Out of the MVP (ideas for later)
 
-- Touch controls on phones and gamepad support
+- Gamepad support
 - More levels, whirlpools, moving logs, alligators
 - Emotes and quick pings ("me!", "wait!")
 - Best-time leaderboard per level

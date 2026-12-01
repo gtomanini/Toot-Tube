@@ -12,7 +12,8 @@ import {
   type LevelData,
   type RunEvent,
 } from '@toot/shared';
-import { drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
+import { LOOKS, drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
+import { TouchControls } from '../ui/touch.ts';
 import { sfx, type FartVoice } from '../audio/sfx.ts';
 import { drawRing } from '../render/ring.ts';
 import { drawLevel, makeWaveTexture, type LevelView } from '../render/level.ts';
@@ -32,6 +33,14 @@ const TEXT_FONT = 'system-ui, sans-serif';
 const RIPPLE_INTERVAL = 0.14;
 const RIPPLE_MIN_SPEED = 70;
 const RIPPLE_LIFE = 1.1;
+/**
+ * The camera zooms out on small screens so about this much of the world stays visible.
+ * Big screens keep zoom 1.
+ */
+const VIEW_WIDTH = 900;
+const VIEW_HEIGHT = 650;
+/** Extra water drawn around the view so its edges never show while the camera moves. */
+const WAVES_MARGIN = 300;
 
 /** Fart pitch in Hz: cats are higher, dogs lower, and each coat a bit different. */
 function fartPitch(look: AnimalLook, seat: number) {
@@ -91,6 +100,12 @@ export class GameScene extends Phaser.Scene {
   private rippleCarry = 0;
   /** Short squash of the tube after a hit (0 = none). */
   private squash = 0;
+  /** On-screen buttons on touch devices (null with a keyboard and mouse). */
+  private touch: TouchControls | null = null;
+  /** Second camera that draws only the HUD, so the HUD does not shrink with the world zoom. */
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  /** Victory panel scale that fits the screen width. */
+  private victoryFit = 1;
 
   constructor() {
     super('game');
@@ -120,8 +135,9 @@ export class GameScene extends Phaser.Scene {
 
     if (!this.textures.exists('waves')) makeWaveTexture(this, 'waves');
     if (!this.textures.exists('puff')) this.makePuffTextures();
+    // Water ripples live in the world and follow the camera view (see update).
     this.waves = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'waves')
-      .setOrigin(0).setScrollFactor(0).setDepth(0);
+      .setOrigin(0).setDepth(0);
     this.levelView = drawLevel(this, this.level);
 
     const ring = this.add.graphics();
@@ -189,12 +205,35 @@ export class GameScene extends Phaser.Scene {
     cam.setBackgroundColor('#58b4e0');
     cam.startFollow(this.raft, true, 0.08, 0.08);
     cam.centerOn(body.x, body.y);
+
+    // The main camera draws the world (and zooms); the UI camera draws only the HUD.
+    const ui = [this.hud, this.banner, this.victory];
+    this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
+    cam.ignore(ui);
+    this.uiCam.ignore(this.children.list.filter((o) => !ui.includes(o as never)));
+
+    if (TouchControls.enabled) {
+      this.touch = new TouchControls({
+        leave: () => this.driver.leave(),
+        restart: () => {
+          this.driver.restart();
+          if (this.driver.mode === 'solo') this.afterRestart();
+        },
+        lobby: () => this.driver.toLobby(),
+        toggleSound: () => sfx.toggleMute(),
+        toggleMic: () => this.driver.toggleMic(),
+        cycleDifficulty: () => solo?.cycleDifficulty(),
+      });
+    }
+
     const onResize = () => this.layout();
     this.layout();
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
       document.getElementById('tuning')?.remove();
+      this.touch?.destroy();
+      this.touch = null;
       this.stopVoices();
       this.driver.destroy();
     });
@@ -205,7 +244,8 @@ export class GameScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number) {
     const dt = Math.min(deltaMs / 1000, 0.1);
-    for (let i = 0; i < 4; i++) this.keysDown[i] = this.seatKeys[i]!.isDown;
+    for (let i = 0; i < 4; i++) this.keysDown[i] = this.seatKeys[i]!.isDown || !!this.touch?.held[i];
+    this.updateTouch();
 
     for (const e of this.driver.update(dt, this.keysDown)) this.onRunEvent(e);
 
@@ -222,10 +262,31 @@ export class GameScene extends Phaser.Scene {
     this.updatePuffs(dt);
     this.updateRipples(dt);
 
-    const cam = this.cameras.main;
-    this.waves.tilePositionX = cam.scrollX;
-    this.waves.tilePositionY = cam.scrollY;
+    const view = this.cameras.main.worldView;
+    this.waves.setPosition(view.x - WAVES_MARGIN, view.y - WAVES_MARGIN);
+    this.waves.setSize(view.width + WAVES_MARGIN * 2, view.height + WAVES_MARGIN * 2);
+    this.waves.setTilePosition(this.waves.x, this.waves.y);
     this.updateHud();
+  }
+
+  /** Keeps the touch buttons in sync with the seats this player controls. */
+  private updateTouch() {
+    const touch = this.touch;
+    if (!touch) return;
+    const looks = this.driver.looks();
+    const seats = [];
+    for (let i = 0; i < 4; i++) {
+      if (this.driver.seat(i).mine) seats.push({ index: i, key: SEAT_KEYS[i]!, look: Math.max(0, LOOKS.indexOf(looks[i]!)) });
+    }
+    touch.setSeats(seats);
+    touch.setBar({
+      leaveLabel: this.driver.mode === 'solo' ? 'Menu' : 'Leave',
+      canRestart: this.driver.canRestart(),
+      canLobby: this.driver.canGoToLobby(),
+      soundOn: !sfx.isMuted,
+      mic: this.driver.micState(),
+      difficulty: this.driver.mode === 'solo' ? DIFFICULTY_LABELS[this.driver.difficulty()] : null,
+    });
   }
 
   private onRunEvent(e: RunEvent) {
@@ -327,23 +388,39 @@ export class GameScene extends Phaser.Scene {
   private updateHud() {
     const d = this.driver;
     const total = this.level.checkpoints.length;
+    const status = `Time ${formatTime(d.timeMs())}   Checkpoint ${d.checkpoint() + 1}/${total}   Pops ${d.pops()}`;
+    const best = this.loadBest();
+    if (this.touch) {
+      // Small screens: just the race status; the buttons replace the key hints.
+      const lines = [status];
+      if (d.phase() === 'ready') lines.push('Hold your buttons to fart.');
+      if (best !== null) lines.push(`Best: ${formatTime(best)}`);
+      this.hud.setText(lines);
+      return;
+    }
     const lines = [
       `${GAME_NAME} · ${this.level.name} · ${DIFFICULTY_LABELS[d.difficulty()]}`,
-      `Time ${formatTime(d.timeMs())}   Checkpoint ${d.checkpoint() + 1}/${total}   Pops ${d.pops()}`,
+      status,
       ...d.hudLines(),
     ];
     lines.push(`M sound: ${sfx.isMuted ? 'off' : 'on'}`);
     if (d.phase() === 'ready') lines.push('Hold your keys to fart. The timer starts with the first fart.');
-    const best = this.loadBest();
     if (best !== null) lines.push(`Best: ${formatTime(best)}`);
     this.hud.setText(lines);
   }
 
   private layout() {
     const { width, height } = this.scale;
-    this.waves.setSize(width, height);
-    this.banner.setPosition(width / 2, height * 0.28);
-    this.victory.setPosition(width / 2, height / 2);
+    // Zoom out on small screens so enough of the river is visible; never zoom in.
+    this.cameras.main.setZoom(Math.min(1, width / VIEW_WIDTH, height / VIEW_HEIGHT));
+    this.uiCam.setSize(width, height);
+    const small = width < 700 || height < 500;
+    this.hud.setFontSize(small ? 13 : 15);
+    this.hud.setPosition(small ? 10 : 16, small ? (this.touch ? 52 : 10) : this.touch ? 60 : 16);
+    this.banner.setFontSize(small ? 32 : 44);
+    this.banner.setPosition(width / 2, height * 0.3);
+    this.victoryFit = Math.min(1, width / 480);
+    this.victory.setPosition(width / 2, height / 2).setScale(this.victoryFit);
   }
 
   private showBanner(text: string, color: string) {
@@ -380,10 +457,12 @@ export class GameScene extends Phaser.Scene {
       `Time: ${formatTime(timeMs)}${isBest ? '   New best!' : ''}`,
       `Pops: ${this.driver.pops()}   Difficulty: ${DIFFICULTY_LABELS[this.driver.difficulty()]}`,
       '',
-      this.driver.victoryHint(),
+      this.touch
+        ? this.driver.canRestart() ? 'Tap Restart to race again' : 'Waiting for the host...'
+        : this.driver.victoryHint(),
     ]);
-    this.victory.setVisible(true).setScale(0.8);
-    this.tweens.add({ targets: this.victory, scale: 1, duration: 250, ease: 'Back.Out' });
+    this.victory.setVisible(true).setScale(0.8 * this.victoryFit);
+    this.tweens.add({ targets: this.victory, scale: this.victoryFit, duration: 250, ease: 'Back.Out' });
   }
 
   private bestKey() {
@@ -426,6 +505,7 @@ export class GameScene extends Phaser.Scene {
     if (this.rippleCarry < RIPPLE_INTERVAL) return;
     this.rippleCarry = 0;
     const img = this.add.image(body.x, body.y, 'ring').setDepth(2.5).setScale(0.95);
+    this.uiCam.ignore(img);
     this.ripples.push({ img, life: RIPPLE_LIFE });
   }
 
@@ -467,6 +547,7 @@ export class GameScene extends Phaser.Scene {
 
   private addPuff(texture: string, x: number, y: number, vx: number, vy: number, life: number, grow: number) {
     const img = this.add.image(x, y, texture).setDepth(3).setScale(0.35);
+    this.uiCam.ignore(img);
     this.puffs.push({ img, vx, vy, life, maxLife: life, grow });
   }
 

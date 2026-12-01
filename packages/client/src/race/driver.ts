@@ -34,6 +34,13 @@ export interface RaceDriver {
   hudLines(): string[];
   /** Line shown on the victory screen under the results. */
   victoryHint(): string;
+  /** Whether this player may restart the race (solo, or the online host). */
+  canRestart(): boolean;
+  /** Whether this player may send everyone back to the lobby (online host). */
+  canGoToLobby(): boolean;
+  /** Voice chat microphone: none = not in voice. */
+  micState(): 'none' | 'on' | 'muted';
+  toggleMic(): void;
   /** R key. */
   restart(): void;
   /** L key (online host only). */

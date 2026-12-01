@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Toot Tube</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #1d3b4f; }
-      #game { width: 100%; height: 100%; }
+      html, body { margin: 0; height: 100%; background: #1d3b4f; overscroll-behavior: none; }
+      #game { width: 100%; height: 100%; touch-action: none; }
       #tuning { position: fixed; top: 12px; right: 12px; width: 260px; padding: 12px 14px; background: rgba(43,45,66,0.92); color: #f4f1ea; font: 13px system-ui, sans-serif; border-radius: 10px; display: none; }
       #tuning.open { display: block; }
       #tuning h3 { margin: 0 0 8px; font-size: 14px; }
@@ -22,6 +22,7 @@
       #overlay .tagline, #overlay .hint { margin: 0; text-align: center; color: #5a5d72; }
       #overlay .hint { font-size: 13px; }
       #overlay label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+      #overlay input { font-size: 16px; }
       #overlay input { font: inherit; padding: 10px 12px; border: 3px solid #2b2d42; border-radius: 10px; background: #fff; min-width: 0; }
       #overlay .code-input { text-transform: uppercase; letter-spacing: 6px; font-weight: 700; text-align: center; flex: 1; }
       #overlay button { font: inherit; font-weight: 700; padding: 10px 14px; border: 3px solid #2b2d42; border-radius: 10px; background: #fff; color: #2b2d42; cursor: pointer; }
@@ -53,6 +54,20 @@
       #overlay .voice-tag.off { color: #c0392b; }
       #overlay button.tiny { padding: 2px 8px; font-size: 12px; border-width: 2px; }
       #overlay .voice-row button { flex: 1; }
+      /* Touch controls (phones and tablets) */
+      #touch { position: fixed; inset: 0; pointer-events: none; font: 600 14px system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      #touch .top-bar { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); left: max(8px, env(safe-area-inset-left)); display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+      #touch .top-bar button { pointer-events: auto; font: inherit; font-size: 13px; padding: 6px 10px; border: 2px solid #2b2d42; border-radius: 8px; background: rgba(244, 241, 234, 0.92); color: #2b2d42; }
+      #touch .top-bar button.off { background: rgba(43, 45, 66, 0.85); color: #f4f1ea; }
+      #touch .seat-bar { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 10px; padding: 0 max(12px, env(safe-area-inset-left)); }
+      #touch .seat-group { display: flex; gap: 10px; align-items: flex-end; }
+      #touch .seat-group:nth-child(2) { flex-direction: row-reverse; }
+      #touch .seat { pointer-events: auto; touch-action: none; width: 84px; height: 84px; border-radius: 50%; border: 4px solid #2b2d42; background: rgba(244, 241, 234, 0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0; color: #2b2d42; font: 800 16px system-ui, sans-serif; }
+      #touch .seat.down { background: #e8d84a; transform: scale(0.94); }
+      #touch .seat canvas { pointer-events: none; }
+      #touch .rotate-hint { display: none; position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(43, 45, 66, 0.9); color: #f4f1ea; padding: 10px 14px; border-radius: 10px; text-align: center; max-width: 70%; }
+      @media (orientation: portrait) and (max-width: 700px) { #touch .rotate-hint { display: block; animation: fade-hint 4s forwards; } }
+      @keyframes fade-hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
     </style>
   </head>
   <body>

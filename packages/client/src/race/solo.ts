@@ -76,6 +76,17 @@ export class SoloDriver implements RaceDriver {
     return 'Press R to play again';
   }
 
+  canRestart() { return true; }
+  canGoToLobby() { return false; }
+  micState() { return 'none' as const; }
+  toggleMic() {}
+
+  /** Cycles Easy → Normal → Hard → Chaos (touch screens have no number keys). */
+  cycleDifficulty() {
+    const order: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
+    this.setDifficulty(order[(order.indexOf(this.diff) + 1) % order.length]!);
+  }
+
   restart() {
     this.run = createRun(this.level);
     this.accumulator = 0;

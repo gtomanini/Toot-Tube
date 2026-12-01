@@ -65,6 +65,17 @@ Each seat has its own fixed key. You only use the keys of your seats:
   time per level and difficulty is saved in the browser.
 - If someone leaves mid-race, their seats go to a neighbor and the race goes on.
 
+### On a phone or tablet
+
+On touch screens the game shows one big round button per seat you control, with your
+animal and its letter: **hold a button to fart**. You can hold several at once (one finger
+each). With all four seats (solo), W and A sit under your left thumb and D and S under your
+right one. A small bar at the top has Menu/Leave, Restart and Lobby (host), Sound and Mic.
+
+- Landscape works best; in portrait the game zooms out and suggests turning the phone.
+- The camera zooms out on small screens so enough of the river stays visible.
+- Add `?touch=1` to the address to try the touch controls with a mouse.
+
 ### Keys during a race
 
 | Key | Online | Solo |
@@ -182,7 +193,7 @@ packages/
     levels/  Levels as JSON (river-01.json = Lazy River)
   server/    Multiplayer server (Colyseus): rooms with codes, lobby, authoritative physics
   client/    The game in the browser (Phaser 4 + Vite)
-    src/ui/      Menu and lobby (HTML over the game), animal picker
+    src/ui/      Menu and lobby (HTML over the game), animal picker, touch controls
     src/race/    Race drivers: solo (local simulation) and online (server + interpolation)
     src/render/  Vector drawing of the tube, the 8 animals and the level
     src/audio/   Synthesized sound effects (Web Audio API, no audio files)
