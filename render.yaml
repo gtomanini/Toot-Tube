@@ -1,0 +1,35 @@
+# Render Blueprint: creates the game server and the static web client.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  # Multiplayer server (Colyseus, WebSocket). Free instances sleep after ~15 min idle.
+  - type: web
+    name: toot-tube-server
+    runtime: node
+    plan: free
+    # Closest Render region to South America.
+    region: virginia
+    # --include=dev: the server runs TypeScript directly with tsx (a dev dependency).
+    buildCommand: npm ci --include=dev
+    startCommand: npm run start -w @toot/server
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "26"
+
+  # The game in the browser (static files, HTTPS on Render's CDN).
+  - type: web
+    name: toot-tube
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: packages/client/dist
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      # Public address of the server above. If Render gives the server a different URL
+      # (for example with a suffix because the name is taken), change it in the dashboard
+      # and redeploy this site.
+      - key: VITE_SERVER_URL
+        value: wss://toot-tube-server.onrender.com

@@ -1,5 +1,6 @@
 import { LOOKS } from '../render/animals.ts';
 import { lookPreview } from '../render/looks.ts';
+import { SERVER_MAY_BE_ASLEEP } from '../net.ts';
 import {
   DIFFICULTY_LABELS,
   GAME_NAME,
@@ -126,7 +127,9 @@ export class Overlay {
       if (this.busy) return;
       saveName(name.value.trim());
       this.busy = true;
-      err.textContent = 'Connecting...';
+      err.textContent = SERVER_MAY_BE_ASLEEP
+        ? 'Connecting... If nobody played for a while, the server can take up to a minute to wake up.'
+        : 'Connecting...';
       err.classList.add('info');
       fn();
     };
