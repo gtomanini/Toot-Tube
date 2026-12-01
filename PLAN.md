@@ -163,7 +163,7 @@ Each stage ends with something playable and verifiable.
 - Create the monorepo, set up TypeScript, Vite and the `dev` scripts.
 - **Done when:** `npm run dev` starts client and server and the browser shows a blank screen.
 
-### Stage 1 — Offline prototype (find the fun) 🧪 implemented, needs playtesting
+### Stage 1 — Offline prototype (find the fun) ✅ physics still open to tuning
 - Physics in `shared`, a tube with 4 seats controlled by `W` `D` `S` `A`, a following camera,
   a test level with banks and rocks.
 - Tune thrust, drag and bounce until it feels good to control. Press `T` in game for the
@@ -171,10 +171,12 @@ Each stage ends with something playable and verifiable.
 - **Done when:** you can get through the test level alone and the controls are fun.
   This is the most important stage: if it isn't fun here, no amount of networking will save it.
 
-### Stage 2 — Full level
+### Stage 2 — Full level ✅
 - Sharp hazards (popping), checkpoints, finish line, timer, victory screen.
-- JSON level format and a first real level (`river-01`).
+- JSON level format and a first real level (`river-01`, *Lazy River*).
 - **Done when:** you can play start to finish, pop, and go back to the checkpoint.
+- Race rules live in [run.ts](packages/shared/src/run.ts) so the server can reuse them in
+  Stage 3. The best time per level and difficulty is kept in the browser's localStorage.
 
 ### Stage 3 — Online
 - Colyseus server running the simulation, rooms with a 4-letter code, joining by code.

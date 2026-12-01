@@ -1,5 +1,5 @@
-import type Phaser from 'phaser';
-import type { LevelData, Vec2 } from '@toot/shared';
+import Phaser from 'phaser';
+import { bankXAt, type LevelData, type Segment, type Vec2 } from '@toot/shared';
 import { OUTLINE } from './animals.ts';
 import { toPoints } from './points.ts';
 
@@ -7,10 +7,43 @@ const GRASS = 0x7cc66b;
 const GRASS_EDGE = 0x3f7d3a;
 const ROCK = 0x9aa0a8;
 const ROCK_LIGHT = 0xc3c7cc;
+const THORN_BALL = 0x7a3b2e;
+const THORN_SPIKE = 0xe9dfc4;
+const BRANCH = 0x8a5a36;
+const FLAG_TODO = 0xf2c94c;
+const FLAG_DONE = 0x3fbf7f;
 const FAR = 4000;
 
-/** Draws the level banks and rocks (static). */
-export function drawLevel(scene: Phaser.Scene, level: LevelData) {
+export interface LevelView {
+  /** Paints the checkpoint flags: reached ones turn green. */
+  setCheckpointReached(lastReached: number): void;
+}
+
+/** Draws the whole level (static) and returns handles for the parts that change. */
+export function drawLevel(scene: Phaser.Scene, level: LevelData): LevelView {
+  drawLand(scene, level);
+  drawFinish(scene, level);
+  drawCheckpointLines(scene, level);
+  drawRocks(scene, level);
+  drawBranches(scene, level.branches);
+  drawThorns(scene, level);
+
+  const flags = scene.add.graphics().setDepth(2);
+  const view: LevelView = {
+    setCheckpointReached(lastReached) {
+      flags.clear();
+      level.checkpoints.forEach((cp, i) => {
+        const color = i <= lastReached ? FLAG_DONE : FLAG_TODO;
+        drawFlag(flags, bankXAt(level.leftBank, cp.y) - 18, cp.y, color, -1);
+        drawFlag(flags, bankXAt(level.rightBank, cp.y) + 18, cp.y, color, 1);
+      });
+    },
+  };
+  view.setCheckpointReached(-1);
+  return view;
+}
+
+function drawLand(scene: Phaser.Scene, level: LevelData) {
   const land = scene.add.graphics().setDepth(1);
   const L = level.leftBank;
   const R = level.rightBank;
@@ -44,16 +77,118 @@ export function drawLevel(scene: Phaser.Scene, level: LevelData) {
       }
     }
   }
+}
 
-  const rocks = scene.add.graphics().setDepth(2);
+function drawRocks(scene: Phaser.Scene, level: LevelData) {
+  const g = scene.add.graphics().setDepth(2);
   for (const r of level.rocks) {
-    rocks.fillStyle(ROCK);
-    rocks.fillCircle(r.x, r.y, r.r);
-    rocks.lineStyle(4, OUTLINE);
-    rocks.strokeCircle(r.x, r.y, r.r);
-    rocks.fillStyle(ROCK_LIGHT);
-    rocks.fillCircle(r.x - r.r * 0.35, r.y - r.r * 0.35, r.r * 0.3);
+    g.fillStyle(ROCK);
+    g.fillCircle(r.x, r.y, r.r);
+    g.lineStyle(4, OUTLINE);
+    g.strokeCircle(r.x, r.y, r.r);
+    g.fillStyle(ROCK_LIGHT);
+    g.fillCircle(r.x - r.r * 0.35, r.y - r.r * 0.35, r.r * 0.3);
   }
+}
+
+/** Thorn balls: a dark ball with pale spikes all around, so they read as "dangerous". */
+function drawThorns(scene: Phaser.Scene, level: LevelData) {
+  const g = scene.add.graphics().setDepth(2);
+  for (const t of level.thorns) {
+    const spikes = 12;
+    for (let i = 0; i < spikes; i++) {
+      const a = (i / spikes) * Math.PI * 2;
+      const tip = t.r + 12;
+      const half = 0.17;
+      const pts = [
+        { x: t.x + Math.cos(a - half) * (t.r - 2), y: t.y + Math.sin(a - half) * (t.r - 2) },
+        { x: t.x + Math.cos(a) * tip, y: t.y + Math.sin(a) * tip },
+        { x: t.x + Math.cos(a + half) * (t.r - 2), y: t.y + Math.sin(a + half) * (t.r - 2) },
+      ];
+      g.fillStyle(THORN_SPIKE);
+      g.fillPoints(toPoints(pts), true);
+      g.lineStyle(3, OUTLINE);
+      g.strokePoints(toPoints(pts), false);
+    }
+    g.fillStyle(THORN_BALL);
+    g.fillCircle(t.x, t.y, t.r);
+    g.lineStyle(4, OUTLINE);
+    g.strokeCircle(t.x, t.y, t.r);
+    g.fillStyle(0x9c5443);
+    g.fillCircle(t.x - t.r * 0.3, t.y - t.r * 0.3, t.r * 0.28);
+  }
+}
+
+/** Thorny branches: a thick brown stick with small spikes along both sides. */
+function drawBranches(scene: Phaser.Scene, branches: readonly Segment[]) {
+  const g = scene.add.graphics().setDepth(2);
+  for (const b of branches) {
+    const len = Math.hypot(b.bx - b.ax, b.by - b.ay) || 1;
+    const ux = (b.bx - b.ax) / len;
+    const uy = (b.by - b.ay) / len;
+    const nx = -uy;
+    const ny = ux;
+    for (let d = 18; d < len - 8; d += 24) {
+      for (const side of [1, -1]) {
+        const cx = b.ax + ux * d;
+        const cy = b.ay + uy * d;
+        const pts = [
+          { x: cx - ux * 6 + nx * side * 5, y: cy - uy * 6 + ny * side * 5 },
+          { x: cx + ux * 3 + nx * side * 18, y: cy + uy * 3 + ny * side * 18 },
+          { x: cx + ux * 6 + nx * side * 5, y: cy + uy * 6 + ny * side * 5 },
+        ];
+        g.fillStyle(THORN_SPIKE);
+        g.fillPoints(toPoints(pts), true);
+        g.lineStyle(2.5, OUTLINE);
+        g.strokePoints(toPoints(pts), false);
+      }
+    }
+    g.lineStyle(20, OUTLINE);
+    g.lineBetween(b.ax, b.ay, b.bx, b.by);
+    g.lineStyle(13, BRANCH);
+    g.lineBetween(b.ax, b.ay, b.bx, b.by);
+    g.fillStyle(OUTLINE);
+    g.fillCircle(b.bx, b.by, 10);
+    g.fillStyle(BRANCH);
+    g.fillCircle(b.bx, b.by, 6.5);
+  }
+}
+
+function drawCheckpointLines(scene: Phaser.Scene, level: LevelData) {
+  const g = scene.add.graphics().setDepth(1);
+  g.lineStyle(4, 0xffffff, 0.55);
+  for (const cp of level.checkpoints) {
+    const l = bankXAt(level.leftBank, cp.y);
+    const r = bankXAt(level.rightBank, cp.y);
+    for (let x = l + 10; x < r - 10; x += 36) g.lineBetween(x, cp.y, Math.min(x + 20, r - 10), cp.y);
+  }
+}
+
+function drawFlag(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, dir: number) {
+  g.lineStyle(5, OUTLINE);
+  g.lineBetween(x, y + 10, x, y - 60);
+  g.fillStyle(color);
+  g.fillTriangle(x, y - 60, x, y - 30, x - dir * 34, y - 45);
+  g.lineStyle(3, OUTLINE);
+  g.strokeTriangle(x, y - 60, x, y - 30, x - dir * 34, y - 45);
+}
+
+/** Checkered band across the river, just past the finish line. */
+function drawFinish(scene: Phaser.Scene, level: LevelData) {
+  const g = scene.add.graphics().setDepth(1);
+  const y = level.finishY;
+  const size = 30;
+  const l = Math.max(bankXAt(level.leftBank, y), bankXAt(level.leftBank, y - size * 2));
+  const r = Math.min(bankXAt(level.rightBank, y), bankXAt(level.rightBank, y - size * 2));
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; l + i * size < r; i++) {
+      const x = l + i * size;
+      g.fillStyle((i + row) % 2 ? 0xffffff : OUTLINE);
+      g.fillRect(x, y - (row + 1) * size, Math.min(size, r - x), size);
+    }
+  }
+  g.lineStyle(4, OUTLINE);
+  g.strokeRect(l, y - size * 2, r - l, size * 2);
 }
 
 /** Creates the water ripple texture, used by a TileSprite that follows the camera. */
@@ -63,7 +198,7 @@ export function makeWaveTexture(scene: Phaser.Scene, key: string) {
   g.lineStyle(3, 0x9ad6f0);
   const waves = [[20, 30], [150, 60], [70, 120], [190, 170], [30, 210], [120, 235]];
   for (const [x, y] of waves) {
-    const pts: Phaser.Types.Math.Vector2Like[] = [];
+    const pts: { x: number; y: number }[] = [];
     for (let i = 0; i <= 12; i++) pts.push({ x: x! + i * 4, y: y! + Math.sin(i / 2) * 4 });
     g.strokePoints(toPoints(pts));
   }

@@ -17,4 +17,9 @@ export const SEAT_KEYS = ['W', 'D', 'S', 'A'] as const satisfies readonly string
 export * from './config.ts';
 export * from './level.ts';
 export * from './physics.ts';
-export { default as TEST_LEVEL } from '../levels/test.json' with { type: 'json' };
+export * from './run.ts';
+
+import type { LevelData } from './level.ts';
+import river01 from '../levels/river-01.json' with { type: 'json' };
+
+export const LEVELS: readonly LevelData[] = [river01];
