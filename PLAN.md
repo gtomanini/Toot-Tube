@@ -137,7 +137,9 @@ toot-tube/
       src/physics.ts
       src/config.ts       # thrust, drag, difficulties
       src/level.ts        # types + helpers
-      src/seats.ts        # seat assignment rule (Stage 3)
+      src/run.ts          # race rules: pops, checkpoints, finish, timer
+      src/seats.ts        # seat assignment and hand-over, room codes
+      src/protocol.ts     # synced state shape and messages
       levels/             # levels as JSON
     server/               # Colyseus
       src/index.ts
@@ -146,9 +148,11 @@ toot-tube/
     client/               # Phaser + Vite
       index.html
       src/main.ts
-      src/scenes/Menu.ts  # create or join a room (Stage 3)
-      src/scenes/Lobby.ts # pick animal, ready, difficulty (Stage 3)
+      src/app.ts          # menu → lobby → race flow, owns the room connection
+      src/ui/overlay.ts   # menu and lobby (HTML)
+      src/race/           # RaceDriver: solo and online
       src/scenes/Game.ts
+      src/scenes/Backdrop.ts
       src/render/         # vector drawing: tube, animals, farts, river
       src/net.ts
 ```
@@ -178,11 +182,21 @@ Each stage ends with something playable and verifiable.
 - Race rules live in [run.ts](packages/shared/src/run.ts) so the server can reuse them in
   Stage 3. The best time per level and difficulty is kept in the browser's localStorage.
 
-### Stage 3 — Online
+### Stage 3 — Online ✅
 - Colyseus server running the simulation, rooms with a 4-letter code, joining by code.
 - Seat assignment, controls per number of seats, interpolation, instant local feedback.
 - Leaving mid-game hands the seats over.
 - **Done when:** 4 browser tabs play together, including with 150 ms of simulated latency.
+- Notes:
+  - The room is locked while racing; new players join when it is back in the lobby.
+  - The host (first to join, then the next one) picks the difficulty, starts, restarts (`R`)
+    and returns everyone to the lobby (`L`).
+  - Menu and lobby are HTML over the canvas ([overlay.ts](packages/client/src/ui/overlay.ts));
+    an invite link `?room=CODE` pre-fills the code.
+  - The game scene talks to a `RaceDriver` ([race/](packages/client/src/race/driver.ts)):
+    solo runs the simulation locally, online sends inputs and interpolates server states.
+  - Not done yet: reconnecting after a dropped connection, and checking that a new random
+    room code is not already in use (4 letters from 24 = 331,776 codes).
 
 ### Stage 4 — Art and juice
 - Cats and dogs with coats chosen in the lobby, tail lifting, fart clouds, popping animation,

@@ -1,30 +1,23 @@
 import Phaser from 'phaser';
 import {
-  DIFFICULTIES,
   DIFFICULTY_LABELS,
-  FIXED_STEP,
   GAME_NAME,
   LEVELS,
-  POP_DURATION,
   RAFT_RADIUS,
   SEAT_KEYS,
-  buildWorld,
-  createRun,
   fartDirection,
   formatTime,
   seatOutward,
-  stepRun,
   type Difficulty,
   type LevelData,
-  type LevelWorld,
-  type PhysicsConfig,
   type RunEvent,
-  type RunState,
 } from '@toot/shared';
 import { DEFAULT_LOOKS, drawAnimal } from '../render/animals.ts';
 import { drawRing } from '../render/ring.ts';
 import { drawLevel, makeWaveTexture, type LevelView } from '../render/level.ts';
 import { TuningPanel } from '../tuning.ts';
+import type { RaceDriver } from '../race/driver.ts';
+import { SoloDriver } from '../race/solo.ts';
 
 /** Raft drawing units (radius 14) → world units. */
 const RAFT_SCALE = RAFT_RADIUS / 14;
@@ -44,14 +37,17 @@ interface Puff {
   grow: number;
 }
 
-/** Stage 2: a full offline level. One person controls all 4 seats with W D S A. */
+export interface GameSceneData {
+  driver: RaceDriver;
+}
+
+/**
+ * Draws a race and reads the keys. The race itself (solo simulation or online room) lives in
+ * the RaceDriver, so this scene is the same for both modes.
+ */
 export class GameScene extends Phaser.Scene {
+  private driver!: RaceDriver;
   private level: LevelData = LEVELS[0]!;
-  private world!: LevelWorld;
-  private run!: RunState;
-  private difficulty: Difficulty = 'normal';
-  private cfg: PhysicsConfig = { ...DIFFICULTIES.normal };
-  private accumulator = 0;
 
   private levelView!: LevelView;
   private raft!: Phaser.GameObjects.Container;
@@ -59,7 +55,7 @@ export class GameScene extends Phaser.Scene {
   private labels: Phaser.GameObjects.Text[] = [];
   private lift = [0, 0, 0, 0];
   private seatKeys: Phaser.Input.Keyboard.Key[] = [];
-  private held = [false, false, false, false];
+  private keysDown = [false, false, false, false];
 
   private puffs: Puff[] = [];
   private puffCarry = [0, 0, 0, 0];
@@ -68,25 +64,38 @@ export class GameScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Text;
   private victory!: Phaser.GameObjects.Container;
   private victoryText!: Phaser.GameObjects.Text;
-  private panel!: TuningPanel;
+  private shownCheckpoint = -1;
+  private panel: TuningPanel | null = null;
 
   constructor() {
     super('game');
   }
 
-  create() {
-    this.world = buildWorld(this.level);
-    this.run = createRun(this.level);
+  /** Phaser reuses the scene object between races, so every per-race field is reset here. */
+  init(data: GameSceneData) {
+    this.driver = data.driver;
+    this.animals = [];
+    this.labels = [];
+    this.lift = [0, 0, 0, 0];
+    this.puffs = [];
+    this.puffCarry = [0, 0, 0, 0];
+    this.keysDown = [false, false, false, false];
+    this.shownCheckpoint = -1;
+    this.panel = null;
+  }
 
-    makeWaveTexture(this, 'waves');
-    this.makePuffTexture();
+  create() {
+    const body = this.driver.body();
+
+    if (!this.textures.exists('waves')) makeWaveTexture(this, 'waves');
+    if (!this.textures.exists('puff')) this.makePuffTextures();
     this.waves = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'waves')
       .setOrigin(0).setScrollFactor(0).setDepth(0);
     this.levelView = drawLevel(this, this.level);
 
     const ring = this.add.graphics();
     drawRing(ring);
-    this.raft = this.add.container(this.run.body.x, this.run.body.y, [ring]).setScale(RAFT_SCALE).setDepth(4);
+    this.raft = this.add.container(body.x, body.y, [ring]).setScale(RAFT_SCALE).setDepth(4);
     for (let seat = 0; seat < 4; seat++) {
       const g = this.add.graphics();
       const a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][seat]!;
@@ -95,7 +104,7 @@ export class GameScene extends Phaser.Scene {
       this.raft.add(g);
       this.animals.push(g);
 
-      this.labels.push(this.add.text(0, 0, SEAT_KEYS[seat]!, {
+      this.labels.push(this.add.text(0, 0, '', {
         fontFamily: TEXT_FONT,
         fontSize: '22px',
         fontStyle: 'bold',
@@ -107,9 +116,22 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     this.seatKeys = SEAT_KEYS.map((k) => kb.addKey(k));
-    kb.on('keydown-R', () => this.restart());
-    kb.on('keydown-T', () => this.panel.toggle());
-    DIFFICULTY_ORDER.forEach((d, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => this.setDifficulty(d)));
+    kb.on('keydown-R', () => {
+      this.driver.restart();
+      if (this.driver.mode === 'solo') this.afterRestart();
+    });
+    kb.on('keydown-L', () => this.driver.toLobby());
+    kb.on('keydown-ESC', () => this.driver.leave());
+
+    const solo = this.driver instanceof SoloDriver ? this.driver : null;
+    if (solo) {
+      this.panel = new TuningPanel(() => solo.config);
+      kb.on('keydown-T', () => this.panel?.toggle());
+      DIFFICULTY_ORDER.forEach((d, i) => kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => {
+        solo.setDifficulty(d);
+        this.panel?.refresh();
+      }));
+    }
 
     this.hud = this.add.text(16, 16, '', {
       fontFamily: TEXT_FONT,
@@ -130,28 +152,37 @@ export class GameScene extends Phaser.Scene {
     }).setOrigin(0.5).setScrollFactor(0).setDepth(11).setAlpha(0);
 
     this.createVictory();
-    this.panel = new TuningPanel(() => this.cfg);
 
     const cam = this.cameras.main;
     cam.setBackgroundColor('#58b4e0');
     cam.startFollow(this.raft, true, 0.08, 0.08);
+    cam.centerOn(body.x, body.y);
+    const onResize = () => this.layout();
     this.layout();
-    this.scale.on('resize', () => this.layout());
-    this.events.once('shutdown', () => document.getElementById('tuning')?.remove());
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      document.getElementById('tuning')?.remove();
+      this.driver.destroy();
+    });
 
-    // Dev-only hook for debugging from the browser console: window.__toot.run, etc.
+    // Dev-only hook for debugging from the browser console: window.__toot.driver, etc.
     if (import.meta.env.DEV) (window as unknown as { __toot: GameScene }).__toot = this;
   }
 
   override update(_time: number, deltaMs: number) {
     const dt = Math.min(deltaMs / 1000, 0.1);
-    const canFart = this.run.phase === 'ready' || this.run.phase === 'running';
-    for (let i = 0; i < 4; i++) this.held[i] = canFart && this.seatKeys[i]!.isDown;
+    for (let i = 0; i < 4; i++) this.keysDown[i] = this.seatKeys[i]!.isDown;
 
-    this.accumulator += dt;
-    while (this.accumulator >= FIXED_STEP) {
-      for (const e of stepRun(this.run, this.held, this.cfg, this.world, FIXED_STEP)) this.onRunEvent(e);
-      this.accumulator -= FIXED_STEP;
+    for (const e of this.driver.update(dt, this.keysDown)) this.onRunEvent(e);
+
+    // Online, a restart comes from the host: notice it by the checkpoint/phase going back.
+    if (this.driver.checkpoint() < this.shownCheckpoint || (this.victory.visible && this.driver.phase() !== 'finished')) {
+      this.afterRestart();
+    }
+    if (this.driver.checkpoint() > this.shownCheckpoint) {
+      this.shownCheckpoint = this.driver.checkpoint();
+      this.levelView.setCheckpointReached(this.shownCheckpoint);
     }
 
     this.renderRaft(dt);
@@ -170,12 +201,13 @@ export class GameScene extends Phaser.Scene {
         this.showBanner('POP!', '#f2a5b4');
         this.cameras.main.shake(220, 0.008);
         break;
-      case 'respawn':
-        this.cameras.main.centerOn(this.run.body.x, this.run.body.y);
+      case 'respawn': {
+        const b = this.driver.body();
+        this.cameras.main.centerOn(b.x, b.y);
         this.lift = [0, 0, 0, 0];
         break;
+      }
       case 'checkpoint':
-        this.levelView.setCheckpointReached(e.index);
         this.showBanner('Checkpoint!', '#8fe3b0');
         break;
       case 'finish':
@@ -186,61 +218,59 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private afterRestart() {
+    this.shownCheckpoint = -1;
+    this.levelView.setCheckpointReached(-1);
+    this.victory.setVisible(false);
+    const b = this.driver.body();
+    this.cameras.main.centerOn(b.x, b.y);
+  }
+
   private renderRaft(dt: number) {
-    const body = this.run.body;
+    const body = this.driver.body();
+    const phase = this.driver.phase();
     this.raft.setPosition(body.x, body.y);
 
-    if (this.run.phase === 'popped') {
-      // Deflating: shrink, fade and wobble until the respawn.
-      const t = 1 - this.run.popTimer / POP_DURATION;
-      this.raft.setScale(RAFT_SCALE * (1 - 0.45 * Math.min(1, t * 1.6)));
-      this.raft.setAlpha(1 - 0.6 * t);
-      this.raft.setRotation(body.angle + Math.sin(t * 40) * 0.12 * (1 - t));
+    if (phase === 'popped') {
+      // Deflating: shrink and wobble until the respawn.
+      this.raft.setScale(RAFT_SCALE * 0.6).setAlpha(0.55);
+      this.raft.setRotation(body.angle + Math.sin(this.time.now / 25) * 0.08);
     } else {
       this.raft.setScale(RAFT_SCALE).setAlpha(1).setRotation(body.angle);
     }
 
     for (let seat = 0; seat < 4; seat++) {
-      const target = this.held[seat] ? 1 : 0;
+      const info = this.driver.seat(seat);
+      const target = info.holding ? 1 : 0;
       this.lift[seat]! += (target - this.lift[seat]!) * Math.min(1, dt * 12);
-      const wiggle = this.held[seat] ? Math.sin(this.time.now / 33) * 0.25 : 0;
+      const wiggle = info.holding ? Math.sin(this.time.now / 33) * 0.25 : 0;
       drawAnimal(this.animals[seat]!, DEFAULT_LOOKS[seat]!, this.lift[seat]!, wiggle);
 
       const o = seatOutward(body, seat);
       const label = this.labels[seat]!;
-      label.setPosition(body.x + o.x * (RAFT_RADIUS + 26), body.y + o.y * (RAFT_RADIUS + 26));
-      label.setColor(this.held[seat] ? '#e8d84a' : '#f4f1ea');
-      label.setVisible(this.run.phase !== 'popped');
+      const dist = RAFT_RADIUS + (info.mine ? 26 : 34);
+      label.setPosition(body.x + o.x * dist, body.y + o.y * dist);
+      label.setText(info.label);
+      label.setFontSize(info.mine ? 22 : 15);
+      label.setColor(info.mine ? (info.holding ? '#e8d84a' : '#f4f1ea') : '#cfe8f7');
+      label.setVisible(phase !== 'popped' && info.label !== '');
 
-      if (this.held[seat]) this.emitPuffs(seat, dt);
+      if (info.holding && phase !== 'popped') this.emitPuffs(seat, dt);
     }
   }
 
   private updateHud() {
-    const run = this.run;
+    const d = this.driver;
     const total = this.level.checkpoints.length;
     const lines = [
-      `${GAME_NAME} · ${this.level.name}`,
-      `Time ${formatTime(run.timeMs)}   Checkpoint ${run.checkpoint + 1}/${total}   Pops ${run.pops}`,
-      `Difficulty (1-4): ${DIFFICULTY_LABELS[this.difficulty]}   R restart · T tuning`,
+      `${GAME_NAME} · ${this.level.name} · ${DIFFICULTY_LABELS[d.difficulty()]}`,
+      `Time ${formatTime(d.timeMs())}   Checkpoint ${d.checkpoint() + 1}/${total}   Pops ${d.pops()}`,
+      ...d.hudLines(),
     ];
-    if (run.phase === 'ready') lines.push('Hold W D S A to fart. The timer starts with the first fart.');
+    if (d.phase() === 'ready') lines.push('Hold your keys to fart. The timer starts with the first fart.');
     const best = this.loadBest();
     if (best !== null) lines.push(`Best: ${formatTime(best)}`);
     this.hud.setText(lines);
-  }
-
-  private setDifficulty(d: Difficulty) {
-    this.difficulty = d;
-    this.cfg = { ...DIFFICULTIES[d] };
-    this.panel.refresh();
-  }
-
-  private restart() {
-    this.run = createRun(this.level);
-    this.levelView.setCheckpointReached(-1);
-    this.victory.setVisible(false);
-    this.cameras.main.centerOn(this.run.body.x, this.run.body.y);
   }
 
   private layout() {
@@ -258,7 +288,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createVictory() {
-    const bg = this.add.rectangle(0, 0, 420, 230, 0x2b2d42, 0.92).setStrokeStyle(4, 0xf4f1ea);
+    const bg = this.add.rectangle(0, 0, 440, 230, 0x2b2d42, 0.92).setStrokeStyle(4, 0xf4f1ea);
     const title = this.add.text(0, -70, 'You made it!', {
       fontFamily: TEXT_FONT,
       fontSize: '36px',
@@ -282,16 +312,16 @@ export class GameScene extends Phaser.Scene {
     if (isBest) this.saveBest(timeMs);
     this.victoryText.setText([
       `Time: ${formatTime(timeMs)}${isBest ? '   New best!' : ''}`,
-      `Pops: ${this.run.pops}   Difficulty: ${DIFFICULTY_LABELS[this.difficulty]}`,
+      `Pops: ${this.driver.pops()}   Difficulty: ${DIFFICULTY_LABELS[this.driver.difficulty()]}`,
       '',
-      'Press R to play again',
+      this.driver.victoryHint(),
     ]);
     this.victory.setVisible(true).setScale(0.8);
     this.tweens.add({ targets: this.victory, scale: 1, duration: 250, ease: 'Back.Out' });
   }
 
   private bestKey() {
-    return `toot-tube:best:${this.level.id}:${this.difficulty}`;
+    return `toot-tube:best:${this.level.id}:${this.driver.difficulty()}`;
   }
 
   private loadBest(): number | null {
@@ -311,7 +341,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private makePuffTexture() {
+  private makePuffTextures() {
     const g = this.make.graphics({}, false);
     g.fillStyle(0xc8d86a);
     g.fillCircle(16, 16, 14);
@@ -333,10 +363,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private emitPuffs(seat: number, dt: number) {
-    const body = this.run.body;
+    const body = this.driver.body();
     this.puffCarry[seat]! += dt * PUFFS_PER_SECOND;
     const o = seatOutward(body, seat);
-    const gas = fartDirection(body, seat, this.cfg);
+    const gas = fartDirection(body, seat, this.driver.cfg());
     while (this.puffCarry[seat]! >= 1) {
       this.puffCarry[seat]! -= 1;
       const speed = 220 + Math.random() * 120;
@@ -383,3 +413,4 @@ export class GameScene extends Phaser.Scene {
     });
   }
 }
+

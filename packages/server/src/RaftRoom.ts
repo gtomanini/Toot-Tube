@@ -1,23 +1,163 @@
 import { Room, type Client } from '@colyseus/core';
-import { MAX_PLAYERS } from '@toot/shared';
-import { Player, RaftState, type RaftStateType } from './schema.ts';
+import {
+  DIFFICULTIES,
+  FIXED_STEP,
+  LEVELS,
+  MAX_NAME_LENGTH,
+  MAX_PLAYERS,
+  RACE_EVENT,
+  assignSeats,
+  buildWorld,
+  createRun,
+  handOverSeats,
+  randomRoomCode,
+  stepRun,
+  type Difficulty,
+  type JoinOptions,
+  type LevelWorld,
+  type RaceEventMessage,
+  type RunState,
+} from '@toot/shared';
+import { Player, Raft, RaftState, Seat, type RaftStateType } from './schema.ts';
 
-interface JoinOptions {
-  name?: string;
-}
+const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 
 export class RaftRoom extends Room<{ state: RaftStateType }> {
   override maxClients = MAX_PLAYERS;
   override state = new RaftState();
 
+  /** Player ids in join order (seat assignment depends on it). */
+  private joinOrder: string[] = [];
+  private world: LevelWorld = buildWorld(LEVELS[0]!);
+  private run: RunState | null = null;
+
+  override messages = {
+    hold: (client: Client, msg: unknown) => {
+      const { seat, on } = (msg ?? {}) as { seat?: unknown; on?: unknown };
+      if (typeof seat !== 'number' || !Number.isInteger(seat) || seat < 0 || seat > 3) return;
+      const s = this.state.seats[seat];
+      if (!s || s.owner !== client.sessionId) return;
+      s.holding = this.state.phase === 'playing' && on === true;
+    },
+    setDifficulty: (client: Client, msg: unknown) => {
+      const difficulty = (msg as { difficulty?: unknown } | null)?.difficulty;
+      if (!this.isHost(client) || this.state.phase !== 'lobby') return;
+      if (typeof difficulty === 'string' && DIFFICULTY_IDS.includes(difficulty as Difficulty)) {
+        this.state.difficulty = difficulty;
+      }
+    },
+    start: (client: Client) => {
+      if (this.isHost(client) && this.state.phase === 'lobby') this.startRace();
+    },
+    restart: (client: Client) => {
+      if (this.isHost(client) && this.state.phase !== 'lobby') this.startRace();
+    },
+    lobby: (client: Client) => {
+      if (!this.isHost(client) || this.state.phase === 'lobby') return;
+      this.run = null;
+      this.state.phase = 'lobby';
+      this.reassignSeats();
+      void this.unlock();
+    },
+  };
+
+  override onCreate() {
+    this.roomId = randomRoomCode();
+    this.state.raft = new Raft();
+    for (let i = 0; i < 4; i++) this.state.seats.push(new Seat());
+    this.resetRaft();
+    this.setFixedTimestep((ctx) => this.tick(ctx.dt), Math.round(1 / FIXED_STEP));
+    console.log(`[${this.roomId}] room created`);
+  }
+
   override onJoin(client: Client, options?: JoinOptions) {
-    const name = (options?.name ?? '').trim().slice(0, 16) || `Player ${this.state.players.size + 1}`;
+    const raw = typeof options?.name === 'string' ? options.name : '';
+    const name = raw.trim().slice(0, MAX_NAME_LENGTH) || `Player ${this.joinOrder.length + 1}`;
     this.state.players.set(client.sessionId, new Player({ name }));
-    console.log(`[${this.roomId}] joined: ${name} (${this.state.players.size}/${MAX_PLAYERS})`);
+    this.joinOrder.push(client.sessionId);
+    if (!this.state.hostId) this.state.hostId = client.sessionId;
+    if (this.state.phase === 'lobby') this.reassignSeats();
+    console.log(`[${this.roomId}] joined: ${name} (${this.joinOrder.length}/${MAX_PLAYERS})`);
   }
 
   override onLeave(client: Client) {
-    this.state.players.delete(client.sessionId);
-    console.log(`[${this.roomId}] left: ${client.sessionId} (${this.state.players.size}/${MAX_PLAYERS})`);
+    const id = client.sessionId;
+    const name = this.state.players.get(id)?.name ?? id;
+    this.state.players.delete(id);
+    this.joinOrder = this.joinOrder.filter((p) => p !== id);
+    if (this.state.hostId === id) this.state.hostId = this.joinOrder[0] ?? '';
+
+    if (this.state.phase === 'lobby') {
+      this.reassignSeats();
+    } else {
+      // Mid-race: the leaver's seats go to a neighbor, nobody else's keys change.
+      const owners = handOverSeats(this.state.seats.map((s) => s.owner), id);
+      owners.forEach((owner, i) => {
+        const seat = this.state.seats[i]!;
+        if (seat.owner !== owner) seat.holding = false;
+        seat.owner = owner;
+      });
+    }
+    console.log(`[${this.roomId}] left: ${name} (${this.joinOrder.length}/${MAX_PLAYERS})`);
+  }
+
+  private isHost(client: Client) {
+    return client.sessionId === this.state.hostId;
+  }
+
+  private reassignSeats() {
+    assignSeats(this.joinOrder).forEach((owner, i) => {
+      const seat = this.state.seats[i]!;
+      seat.owner = owner;
+      seat.holding = false;
+    });
+  }
+
+  private startRace() {
+    const level = LEVELS.find((l) => l.id === this.state.levelId) ?? LEVELS[0]!;
+    this.world = buildWorld(level);
+    this.run = createRun(level);
+    for (const seat of this.state.seats) seat.holding = false;
+    this.state.phase = 'playing';
+    this.syncRun();
+    void this.lock();
+  }
+
+  private tick(dt: number) {
+    const run = this.run;
+    if (!run || this.state.phase === 'lobby') return;
+    const inputs = this.state.seats.map((s) => s.holding);
+    const cfg = DIFFICULTIES[this.state.difficulty as Difficulty] ?? DIFFICULTIES.normal;
+    for (const e of stepRun(run, inputs, cfg, this.world, dt)) {
+      if (e.type === 'impact') continue;
+      this.broadcast(RACE_EVENT, e satisfies RaceEventMessage);
+      if (e.type === 'finish') {
+        this.state.phase = 'finished';
+        for (const seat of this.state.seats) seat.holding = false;
+      }
+    }
+    this.syncRun();
+  }
+
+  private syncRun() {
+    const run = this.run;
+    if (!run) return;
+    const r = this.state.raft;
+    const b = run.body;
+    r.x = b.x;
+    r.y = b.y;
+    r.angle = b.angle;
+    r.vx = b.vx;
+    r.vy = b.vy;
+    r.va = b.va;
+    this.state.runPhase = run.phase;
+    this.state.timeMs = run.timeMs;
+    this.state.checkpoint = run.checkpoint;
+    this.state.pops = run.pops;
+  }
+
+  private resetRaft() {
+    const start = LEVELS[0]!.start;
+    Object.assign(this.state.raft, { x: start.x, y: start.y, angle: 0, vx: 0, vy: 0, va: 0 });
   }
 }

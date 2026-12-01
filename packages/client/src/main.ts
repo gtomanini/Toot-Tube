@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { App } from './app.ts';
+import { BackdropScene } from './scenes/Backdrop.ts';
 import { GameScene } from './scenes/Game.ts';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#58b4e0',
@@ -11,5 +13,7 @@ new Phaser.Game({
     width: window.innerWidth,
     height: window.innerHeight,
   },
-  scene: [GameScene],
+  scene: [BackdropScene, GameScene],
 });
+
+game.events.once(Phaser.Core.Events.READY, () => new App(game).start());

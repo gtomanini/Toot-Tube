@@ -10,5 +10,8 @@ const server = defineServer({
   },
 });
 
-await server.listen(SERVER_PORT);
-console.log(`${GAME_NAME} · server listening on ws://localhost:${SERVER_PORT}`);
+// Not PORT: dev tools often set PORT for the web client, which would clash.
+const port = Number(process.env.GAME_SERVER_PORT) || SERVER_PORT;
+await server.listen(port);
+console.log(`${GAME_NAME} · server listening on ws://localhost:${port}`);
+if (process.env.COLYSEUS_LATENCY) console.log(`Simulating ${process.env.COLYSEUS_LATENCY} ms of round-trip latency`);

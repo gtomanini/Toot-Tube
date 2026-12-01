@@ -18,6 +18,8 @@ export * from './config.ts';
 export * from './level.ts';
 export * from './physics.ts';
 export * from './run.ts';
+export * from './seats.ts';
+export * from './protocol.ts';
 
 import type { LevelData } from './level.ts';
 import river01 from '../levels/river-01.json' with { type: 'json' };

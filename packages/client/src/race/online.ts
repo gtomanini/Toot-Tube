@@ -1,0 +1,172 @@
+import {
+  DIFFICULTIES,
+  LEVELS,
+  RACE_EVENT,
+  SEAT_KEYS,
+  type Difficulty,
+  type RaceEventMessage,
+  type RaftBody,
+  type RoomStateView,
+  type RunEvent,
+  type RunPhase,
+} from '@toot/shared';
+import type { GameRoom } from '../net.ts';
+import type { RaceDriver, SeatView } from './driver.ts';
+
+/** How far behind the newest server state we draw, so we always have two states to blend. */
+const INTERP_DELAY_MS = 100;
+const MAX_SNAPSHOTS = 20;
+
+interface Snapshot {
+  t: number;
+  x: number;
+  y: number;
+  angle: number;
+  vx: number;
+  vy: number;
+  va: number;
+}
+
+/**
+ * Online race: the server runs the physics. We send only "hold/release" for our seats,
+ * draw the tube slightly in the past (interpolated), and react to our own keys instantly.
+ */
+export class OnlineDriver implements RaceDriver {
+  readonly mode = 'online' as const;
+  private snapshots: Snapshot[] = [];
+  private events: RunEvent[] = [];
+  private sent = [false, false, false, false];
+  private localHeld = [false, false, false, false];
+  private pose: RaftBody = { x: 0, y: 0, angle: 0, vx: 0, vy: 0, va: 0 };
+  private unsubscribeEvents: () => void;
+  private readonly onState = () => this.pushSnapshot();
+
+  constructor(private room: GameRoom) {
+    this.room.onStateChange(this.onState);
+    this.unsubscribeEvents = this.room.onMessage(RACE_EVENT, (e: RaceEventMessage) => {
+      // A respawn teleports the tube: do not blend across the jump.
+      if (e.type === 'respawn') this.snapshots = [];
+      this.events.push(e);
+    });
+    this.pushSnapshot();
+  }
+
+  private get state(): RoomStateView {
+    return this.room.state as unknown as RoomStateView;
+  }
+
+  private pushSnapshot() {
+    const r = this.state.raft;
+    if (!r) return;
+    this.snapshots.push({ t: performance.now(), x: r.x, y: r.y, angle: r.angle, vx: r.vx, vy: r.vy, va: r.va });
+    if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
+  }
+
+  private isMine(index: number) {
+    return this.state.seats[index]?.owner === this.room.sessionId;
+  }
+
+  update(_dt: number, keys: readonly boolean[]): RunEvent[] {
+    const racing = this.state.phase === 'playing' && (this.state.runPhase === 'ready' || this.state.runPhase === 'running');
+    for (let i = 0; i < 4; i++) {
+      const want = racing && this.isMine(i) && !!keys[i];
+      this.localHeld[i] = want;
+      if (want !== this.sent[i]) {
+        this.sent[i] = want;
+        this.room.send('hold', { seat: i, on: want });
+      }
+    }
+    this.interpolate();
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  private interpolate() {
+    const snaps = this.snapshots;
+    if (snaps.length === 0) {
+      const r = this.state.raft;
+      Object.assign(this.pose, { x: r.x, y: r.y, angle: r.angle, vx: r.vx, vy: r.vy, va: r.va });
+      return;
+    }
+    const target = performance.now() - INTERP_DELAY_MS;
+    let a = snaps[0]!;
+    let b = a;
+    for (let i = 0; i < snaps.length; i++) {
+      if (snaps[i]!.t <= target) a = snaps[i]!;
+      if (snaps[i]!.t >= target) {
+        b = snaps[i]!;
+        break;
+      }
+      b = snaps[i]!;
+    }
+    const span = b.t - a.t;
+    const k = span > 0 ? Math.min(1, Math.max(0, (target - a.t) / span)) : 1;
+    const lerp = (p: number, q: number) => p + (q - p) * k;
+    this.pose.x = lerp(a.x, b.x);
+    this.pose.y = lerp(a.y, b.y);
+    this.pose.angle = lerp(a.angle, b.angle);
+    this.pose.vx = lerp(a.vx, b.vx);
+    this.pose.vy = lerp(a.vy, b.vy);
+    this.pose.va = lerp(a.va, b.va);
+  }
+
+  body() { return this.pose; }
+  phase() { return this.state.runPhase as RunPhase; }
+  timeMs() { return this.state.timeMs; }
+  checkpoint() { return this.state.checkpoint; }
+  pops() { return this.state.pops; }
+  difficulty() { return this.state.difficulty as Difficulty; }
+  cfg() { return DIFFICULTIES[this.difficulty()] ?? DIFFICULTIES.normal; }
+
+  seat(index: number): SeatView {
+    const s = this.state.seats[index];
+    const mine = this.isMine(index);
+    if (mine) return { mine, holding: !!this.localHeld[index], label: SEAT_KEYS[index] ?? '' };
+    const name = s?.owner ? this.state.players.get(s.owner)?.name ?? '' : '';
+    return { mine, holding: !!s?.holding, label: name.slice(0, 10) };
+  }
+
+  private get isHost() {
+    return this.state.hostId === this.room.sessionId;
+  }
+
+  hudLines() {
+    const keys = [0, 1, 2, 3].filter((i) => this.isMine(i)).map((i) => SEAT_KEYS[i]).join(' ');
+    const lines = [`Room ${this.room.roomId} · ${this.state.players.size} players · your keys: ${keys || 'none'}`];
+    lines.push(this.isHost ? 'Host: R restart · L lobby · Esc leave' : 'Esc leave');
+    return lines;
+  }
+
+  victoryHint() {
+    return this.isHost ? 'R to race again · L back to the lobby' : 'Waiting for the host...';
+  }
+
+  restart() {
+    if (this.isHost) this.room.send('restart', {});
+  }
+
+  toLobby() {
+    if (this.isHost) this.room.send('lobby', {});
+  }
+
+  leave() {
+    void this.room.leave();
+  }
+
+  destroy() {
+    this.room.onStateChange.remove(this.onState);
+    this.unsubscribeEvents();
+    try {
+      for (let i = 0; i < 4; i++) {
+        if (this.sent[i]) this.room.send('hold', { seat: i, on: false });
+      }
+    } catch {
+      // The connection is already closed: nothing to release.
+    }
+  }
+}
+
+export function levelById(id: string) {
+  return LEVELS.find((l) => l.id === id) ?? LEVELS[0]!;
+}
