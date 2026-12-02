@@ -30,10 +30,12 @@ a while the first connection can take up to a minute.
 | **Cotoco** | White cat with no ears |
 | **Emily** | Gray tabby cat |
 | **Nora** | Calico cat: white with orange and black patches |
+| **Bruno** | Brown tabby cat whose back legs are paralyzed; he gets around in a little wheelchair |
+| **Foguete** | Black and tan miniature pinscher (small, with a higher-pitched toot) |
 | Biscuit | Golden dog |
 | Patches | White dog with brown spots |
 | Mocha | Brown dog |
-| Bandit | Black and tan dog |
+| Bandit | Gray and white dog |
 
 ### Voice chat
 

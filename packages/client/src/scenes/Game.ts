@@ -45,7 +45,9 @@ const WAVES_MARGIN = 300;
 /** Fart pitch in Hz: cats are higher, dogs lower, and each coat a bit different. */
 function fartPitch(look: AnimalLook, seat: number) {
   const variation = ((look.fur >> 4) % 7) * 4 + seat * 3;
-  return look.kind === 'cat' ? 150 + variation : 78 + variation * 0.6;
+  if (look.kind === 'cat') return 150 + variation;
+  // Small dogs (the pinscher) have a higher-pitched toot.
+  return look.slim ? 120 + variation * 0.6 : 78 + variation * 0.6;
 }
 
 interface Ripple {

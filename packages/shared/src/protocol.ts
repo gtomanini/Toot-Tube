@@ -67,8 +67,8 @@ export const MAX_SIGNAL_BYTES = 16_000;
 /** Impacts slower than this are not broadcast (they are too soft to hear). */
 export const MIN_BROADCAST_IMPACT = 120;
 
-/** Number of animal looks (4 cats and 4 dogs). The visuals live in the client. */
-export const LOOK_COUNT = 8;
+/** Number of characters (animal looks). The visuals live in the client. */
+export const LOOK_COUNT = 10;
 
 export interface JoinOptions {
   name?: string;

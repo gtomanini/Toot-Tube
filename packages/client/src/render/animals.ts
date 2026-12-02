@@ -39,9 +39,15 @@ export interface AnimalLook {
   eyes?: number;
   /** Whisker color (light whiskers on dark fur). */
   whiskers?: number;
+  /** Moves around in a little wheelchair (cat whose back legs are paralyzed). */
+  wheels?: boolean;
+  /** Upright pointy ears (dogs like the pinscher). */
+  pointyEars?: boolean;
+  /** Small, narrow body and head with a long snout. */
+  slim?: boolean;
 }
 
-/** The 8 characters players can pick from (index = PlayerView.look). */
+/** The 10 characters players can pick from (index = PlayerView.look). */
 export const LOOKS: AnimalLook[] = [
   { name: 'Bilu', description: 'black cat', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
   { name: 'Biscuit', description: 'golden dog', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
@@ -50,7 +56,9 @@ export const LOOKS: AnimalLook[] = [
   { name: 'Emily', description: 'tabby cat', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
   { name: 'Mocha', description: 'brown dog', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
   { name: 'Nora', description: 'calico cat (white, orange and black)', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
-  { name: 'Bandit', description: 'black and tan dog', kind: 'dog', fur: 0x2f2f38, acc: 0xc9844a, muzzle: 0xc9844a, eyes: 0xd9a441 },
+  { name: 'Bandit', description: 'gray and white dog', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
+  { name: 'Bruno', description: 'brown tabby cat on wheels (his back legs are paralyzed)', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
+  { name: 'Foguete', description: 'black and tan miniature pinscher', kind: 'dog', fur: 0x2f2f38, acc: 0xc9844a, muzzle: 0xc9844a, eyes: 0xd9a441, pointyEars: true, slim: true },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */
@@ -128,19 +136,30 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
   g.lineStyle(a.kind === 'cat' ? 1.0 : 1.3, a.fur);
   g.strokePoints(tailPts);
 
+  // Slim dogs (the pinscher) have a narrower body and head.
+  const slim = a.slim ? 1 : 0;
+  const pawY = 1.9 - slim * 0.4;
   for (const s of [1, -1]) {
     g.fillStyle(a.bib ? 0xf4efe6 : a.fur);
-    g.fillCircle(2.1, 1.9 * s, 0.95);
+    g.fillCircle(2.1, pawY * s, 0.95 - slim * 0.15);
     g.lineStyle(lw, OUTLINE);
-    g.strokeCircle(2.1, 1.9 * s, 0.95);
+    g.strokeCircle(2.1, pawY * s, 0.95 - slim * 0.15);
+  }
+
+  // A cat cart: the back of the body rests on a little wheelchair (axle drawn under the body).
+  if (a.wheels) {
+    g.lineStyle(0.8, OUTLINE);
+    g.lineBetween(-2.4, -4.0, -2.4, 4.0);
   }
 
   // Straining makes the body puff up a little.
   const puff = face === 'strain' ? 0.35 : 0;
+  const bodyW = 7.4 - slim * 0.4 + puff;
+  const bodyH = 6.2 - slim * 1.4 + puff;
   g.fillStyle(a.fur);
-  g.fillEllipse(-0.6, 0, 7.4 + puff, 6.2 + puff);
+  g.fillEllipse(-0.6, 0, bodyW, bodyH);
   g.lineStyle(lw, OUTLINE);
-  g.strokeEllipse(-0.6, 0, 7.4 + puff, 6.2 + puff);
+  g.strokeEllipse(-0.6, 0, bodyW, bodyH);
 
   if (a.stripes) {
     g.lineStyle(0.45, a.acc);
@@ -158,6 +177,24 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
   if (a.bib) {
     g.fillStyle(a.acc);
     g.fillEllipse(1.6, 0, 2.2, 3.2);
+  }
+
+  if (a.wheels) {
+    // Harness strap over the back, and the two wheels at the sides of the hips.
+    g.lineStyle(0.85, 0xe8483f);
+    g.lineBetween(-1.6, -2.9, -1.6, 2.9);
+    for (const s of [1, -1]) {
+      // Frame bar from the strap to the wheel.
+      g.lineStyle(0.5, 0x8c9199);
+      g.lineBetween(-1.6, 2.7 * s, -2.4, 4.0 * s);
+      // Wheel seen from above: a dark tire with a light rim and a hub.
+      g.fillStyle(OUTLINE);
+      g.fillEllipse(-2.4, 4.1 * s, 3.8, 1.5);
+      g.fillStyle(0xd3d6db);
+      g.fillEllipse(-2.4, 4.1 * s, 2.6, 0.7);
+      g.fillStyle(OUTLINE);
+      g.fillCircle(-2.4, 4.1 * s, 0.35);
+    }
   }
 
   if (a.kind === 'cat') {
@@ -190,22 +227,43 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
     g.fillStyle(PINK);
     g.fillCircle(5.6, 0, 0.38);
   } else {
+    // Pointy ears stand up from behind the head (pinscher); floppy ones are drawn on top later.
+    if (a.pointyEars) {
+      for (const s of [1, -1]) {
+        g.fillStyle(a.fur);
+        g.fillTriangle(1.3, 1.0 * s, 0.4, 4.9 * s, 3.4, 1.8 * s);
+        g.lineStyle(lw, OUTLINE);
+        g.strokeTriangle(1.3, 1.0 * s, 0.4, 4.9 * s, 3.4, 1.8 * s);
+        g.fillStyle(a.acc);
+        g.fillTriangle(1.7, 1.6 * s, 1.0, 3.9 * s, 2.8, 2.0 * s);
+      }
+    }
+    const headR = 2.8 - slim * 0.35;
     g.fillStyle(a.fur);
-    g.fillCircle(3.0, 0, 2.8);
+    g.fillCircle(3.0, 0, headR);
     g.lineStyle(lw, OUTLINE);
-    g.strokeCircle(3.0, 0, 2.8);
+    g.strokeCircle(3.0, 0, headR);
     if (a.patch) {
       g.fillStyle(a.acc);
       g.fillEllipse(2.4, 1.3, 2.4, 2.0);
     }
+    // A slim dog has a longer, narrower snout.
+    const snoutX = 5.1 + slim * 0.3;
+    const snoutW = 3.0 + slim * 0.6;
+    const snoutH = 2.5 - slim * 0.6;
     g.fillStyle(a.muzzle ?? SNOUT);
-    g.fillEllipse(5.1, 0, 3.0, 2.5);
+    g.fillEllipse(snoutX, 0, snoutW, snoutH);
     g.lineStyle(lw, OUTLINE);
-    g.strokeEllipse(5.1, 0, 3.0, 2.5);
+    g.strokeEllipse(snoutX, 0, snoutW, snoutH);
     g.fillStyle(OUTLINE);
-    g.fillCircle(6.3, 0, 0.55);
-    drawEyes(g, 3.9, 1.15, face, a.eyes);
-    for (const s of [1, -1]) {
+    g.fillCircle(snoutX + snoutW / 2 - 0.3, 0, 0.5);
+    if (a.pointyEars) {
+      // Tan "eyebrow" spots, typical of black and tan pinschers.
+      g.fillStyle(a.acc);
+      for (const s of [1, -1]) g.fillCircle(3.2, 1.55 * s, 0.32);
+    }
+    drawEyes(g, 3.9, 1.15 - slim * 0.15, face, a.eyes);
+    for (const s of a.pointyEars ? [] : [1, -1]) {
       g.fillStyle(a.acc);
       g.fillEllipse(2.0, 2.9 * s, 3.8, 2.0);
       g.lineStyle(lw, OUTLINE);
