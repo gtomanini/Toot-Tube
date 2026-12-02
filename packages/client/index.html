@@ -46,7 +46,9 @@
       #overlay .players .keys { margin-left: auto; font-weight: 700; letter-spacing: 2px; }
       #overlay .field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
       #overlay .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-      #overlay button.look { padding: 4px; display: flex; align-items: center; justify-content: center; }
+      #overlay button.look { padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+      #overlay .look-name { font-size: 11px; font-weight: 700; line-height: 1.1; }
+      #overlay .players .character { font-size: 12px; color: #5a5d72; font-style: italic; }
       #overlay button.look.selected { background: #ffe9a8; color: inherit; border-color: #e8483f; }
       #overlay .players li canvas { align-self: center; flex-shrink: 0; }
       #overlay .players li.speaking { border-color: #3fbf7f; box-shadow: 0 0 0 3px rgba(63, 191, 127, 0.45); }

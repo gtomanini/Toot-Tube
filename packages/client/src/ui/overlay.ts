@@ -82,8 +82,12 @@ function saveLook(look: number) {
 function lookPicker(selected: number, onPick: (look: number) => void): HTMLElement {
   const row = el('div', { className: 'looks' });
   for (let i = 0; i < LOOK_COUNT; i++) {
-    const b = el('button', { className: i === selected ? 'look selected' : 'look', title: LOOKS[i]?.name ?? '' }, [lookPreview(i, 40)]);
-    b.setAttribute('aria-label', LOOKS[i]?.name ?? `Animal ${i + 1}`);
+    const look = LOOKS[i];
+    const b = el('button', { className: i === selected ? 'look selected' : 'look' }, [
+      lookPreview(i, 40),
+      el('span', { className: 'look-name', textContent: look?.name ?? '' }),
+    ]);
+    b.setAttribute('aria-label', look ? `${look.name}, ${look.description}` : `Animal ${i + 1}`);
     b.addEventListener('click', () => {
       saveLook(i);
       row.querySelectorAll('.look').forEach((n, k) => n.classList.toggle('selected', k === i));
@@ -178,6 +182,7 @@ export class Overlay {
       const row = el('li', {}, [
         lookPreview(p.look ?? 0, 28),
         el('span', { className: 'name', textContent: p.name }),
+        el('span', { className: 'character', textContent: LOOKS[p.look ?? 0]?.name ?? '' }),
         el('span', { className: 'tags', textContent: tags ? `(${tags})` : '' }),
         el('span', { className: p.micMuted ? 'voice-tag off' : 'voice-tag', textContent: voiceTag }),
         el('span', { className: 'keys', textContent: keys }),

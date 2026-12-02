@@ -19,27 +19,38 @@ export interface Pen {
 }
 
 export interface AnimalLook {
+  /** Character name shown to players. */
   name: string;
+  /** Short description, e.g. "black cat". */
+  description: string;
   kind: 'cat' | 'dog';
   fur: number;
   acc: number;
   stripes?: boolean;
   patch?: boolean;
+  /** A second patch color (tricolor coats). */
+  patch2?: number;
   bib?: boolean;
   /** Muzzle in a different color (dark dog). */
   muzzle?: number;
+  /** Cat without ears. */
+  noEars?: boolean;
+  /** Colored eyes, needed on dark fur where plain dark eyes would not show. */
+  eyes?: number;
+  /** Whisker color (light whiskers on dark fur). */
+  whiskers?: number;
 }
 
-/** The 8 looks players can pick from (index = PlayerView.look). */
+/** The 8 characters players can pick from (index = PlayerView.look). */
 export const LOOKS: AnimalLook[] = [
-  { name: 'Ginger cat', kind: 'cat', fur: 0xf2a03d, acc: 0xc9721c, stripes: true },
-  { name: 'Golden dog', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
-  { name: 'Gray cat', kind: 'cat', fur: 0x9aa3ad, acc: 0x6f7781, stripes: true },
-  { name: 'Spotted dog', kind: 'dog', fur: 0xf4efe6, acc: 0x8a5a3b, patch: true },
-  { name: 'Tuxedo cat', kind: 'cat', fur: 0x3a3a46, acc: 0xf4efe6, bib: true },
-  { name: 'Brown dog', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
-  { name: 'Calico cat', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true },
-  { name: 'Black dog', kind: 'dog', fur: 0x2f2f38, acc: 0xc9844a, muzzle: 0xc9844a },
+  { name: 'Bilu', description: 'black cat', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
+  { name: 'Biscuit', description: 'golden dog', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
+  { name: 'Cotoco', description: 'white cat with no ears', kind: 'cat', fur: 0xf4f1ea, acc: 0xd8d2c4, noEars: true },
+  { name: 'Patches', description: 'spotted dog', kind: 'dog', fur: 0xf4efe6, acc: 0x8a5a3b, patch: true },
+  { name: 'Emily', description: 'tabby cat', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
+  { name: 'Mocha', description: 'brown dog', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
+  { name: 'Nora', description: 'calico cat (white, orange and black)', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
+  { name: 'Bandit', description: 'black and tan dog', kind: 'dog', fur: 0x2f2f38, acc: 0xc9844a, muzzle: 0xc9844a, eyes: 0xd9a441 },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */
@@ -69,19 +80,30 @@ function bezier(p: number[][], steps: number): { x: number; y: number }[] {
   return out;
 }
 
-/** Eyes at (x, ±y). Straining eyes are little ">" "<" marks, blinking ones a short line. */
-function drawEyes(g: Pen, x: number, y: number, face: Face) {
+/**
+ * Eyes at (x, ±y). Straining eyes are little ">" "<" marks, blinking ones a short line.
+ * `color` gives colored eyes with a pupil (for dark fur, where plain dark eyes would vanish).
+ */
+function drawEyes(g: Pen, x: number, y: number, face: Face, color?: number) {
+  const line = color ?? OUTLINE;
   for (const s of [1, -1]) {
     if (face === 'open') {
-      g.fillStyle(OUTLINE);
-      g.fillCircle(x, y * s, 0.5);
+      if (color !== undefined) {
+        g.fillStyle(color);
+        g.fillCircle(x, y * s, 0.62);
+        g.fillStyle(OUTLINE);
+        g.fillCircle(x + 0.08, y * s, 0.3);
+      } else {
+        g.fillStyle(OUTLINE);
+        g.fillCircle(x, y * s, 0.5);
+      }
       g.fillStyle(WHITE);
       g.fillCircle(x + 0.15, (y - 0.15) * s, 0.15);
     } else if (face === 'blink') {
-      g.lineStyle(0.3, OUTLINE);
+      g.lineStyle(0.3, line);
       g.lineBetween(x, (y - 0.45) * s, x, (y + 0.45) * s);
     } else {
-      g.lineStyle(0.32, OUTLINE);
+      g.lineStyle(0.32, line);
       g.lineBetween(x - 0.4, (y - 0.5) * s, x + 0.25, y * s);
       g.lineBetween(x + 0.25, y * s, x - 0.4, (y + 0.5) * s);
     }
@@ -128,13 +150,18 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
     g.fillStyle(a.acc);
     g.fillEllipse(-1.4, -1, 3.2, 2.6);
   }
+  if (a.patch2 !== undefined) {
+    g.fillStyle(a.patch2);
+    g.fillEllipse(0.3, 1.3, 2.6, 2.0);
+    g.fillEllipse(-2.6, 0.9, 1.4, 1.2);
+  }
   if (a.bib) {
     g.fillStyle(a.acc);
     g.fillEllipse(1.6, 0, 2.2, 3.2);
   }
 
   if (a.kind === 'cat') {
-    for (const s of [1, -1]) {
+    for (const s of a.noEars ? [] : [1, -1]) {
       g.fillStyle(a.fur);
       g.fillTriangle(1.6, 1.4 * s, 2.0, 3.9 * s, 3.7, 1.9 * s);
       g.lineStyle(lw, OUTLINE);
@@ -150,9 +177,13 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
       g.fillStyle(a.acc);
       g.fillEllipse(2.6, -1.2, 2.2, 1.8);
     }
-    drawEyes(g, 4.3, 1.05, face);
+    if (a.patch2 !== undefined) {
+      g.fillStyle(a.patch2);
+      g.fillEllipse(3.7, 1.3, 1.7, 1.4);
+    }
+    drawEyes(g, 4.3, 1.05, face, a.eyes);
     for (const s of [1, -1]) {
-      g.lineStyle(0.25, OUTLINE);
+      g.lineStyle(0.25, a.whiskers ?? OUTLINE);
       g.lineBetween(5.3, 0.6 * s, 6.6, 1.4 * s);
       g.lineBetween(5.3, 0.6 * s, 6.7, 0.7 * s);
     }
@@ -173,7 +204,7 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
     g.strokeEllipse(5.1, 0, 3.0, 2.5);
     g.fillStyle(OUTLINE);
     g.fillCircle(6.3, 0, 0.55);
-    drawEyes(g, 3.9, 1.15, face);
+    drawEyes(g, 3.9, 1.15, face, a.eyes);
     for (const s of [1, -1]) {
       g.fillStyle(a.acc);
       g.fillEllipse(2.0, 2.9 * s, 3.8, 2.0);

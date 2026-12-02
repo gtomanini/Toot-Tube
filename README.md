@@ -15,11 +15,25 @@ a while the first connection can take up to a minute.
 
 ## How to play
 
-1. Open the game, type your name, pick your animal (4 cats, 4 dogs) and click **Create room**.
+1. Open the game, type your name, pick your character (see [Characters](#characters)) and click
+   **Create room**.
 2. Share the 4-letter **room code** (or the invite link) with your friends. They type it and
    click **Join**.
 3. Anyone can change their animal in the lobby. The host picks the difficulty and clicks
    **Start race**.
+
+### Characters
+
+| Name | Who |
+|---|---|
+| **Bilu** | Black cat with yellow eyes |
+| **Cotoco** | White cat with no ears |
+| **Emily** | Gray tabby cat |
+| **Nora** | Calico cat: white with orange and black patches |
+| Biscuit | Golden dog |
+| Patches | White dog with brown spots |
+| Mocha | Brown dog |
+| Bandit | Black and tan dog |
 
 ### Voice chat
 

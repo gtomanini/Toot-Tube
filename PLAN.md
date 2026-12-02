@@ -205,7 +205,9 @@ Each stage ends with something playable and verifiable.
   Use CC0 sounds or record/generate our own.
 - **Done when:** you want to show it to your friends.
 - Notes:
-  - 8 looks (4 cats, 4 dogs), picked in the menu (remembered) or in the lobby (`setLook`).
+  - 8 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
+    Bilu (black), Cotoco (white, no ears), Emily (tabby) and Nora (calico), plus the dogs
+    Biscuit, Patches, Mocha and Bandit. Dark-furred characters get colored eyes.
     A player's extra seats get looks nobody picked ([looks.ts](packages/client/src/render/looks.ts)).
   - Faces: animals blink now and then and squint while farting.
   - Juice: wake rings behind the moving tube, a squash when it hits something, camera shake on
