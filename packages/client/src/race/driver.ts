@@ -1,5 +1,6 @@
 import type { Difficulty, PhysicsConfig, RaftBody, RunEvent, RunPhase } from '@toot/shared';
 import type { AnimalLook } from '../render/animals.ts';
+import type { KeyHint } from '../ui/hud.ts';
 
 export interface SeatView {
   /** Controlled by this player. */
@@ -30,8 +31,8 @@ export interface RaceDriver {
   seat(index: number): SeatView;
   /** Animal drawn on each seat. */
   looks(): AnimalLook[];
-  /** Extra HUD lines for this mode. */
-  hudLines(): string[];
+  /** HUD parts that depend on the mode: room, keys and key hints. */
+  hudInfo(): { room?: string; players?: number; keys: string[]; hints: KeyHint[] };
   /** Line shown on the victory screen under the results. */
   victoryHint(): string;
   /** Whether this player may restart the race (solo, or the online host). */

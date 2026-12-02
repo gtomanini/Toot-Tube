@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
   DIFFICULTY_LABELS,
-  GAME_NAME,
   LEVELS,
   RAFT_RADIUS,
   SEAT_KEYS,
@@ -14,6 +13,7 @@ import {
 } from '@toot/shared';
 import { LOOKS, drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
 import { TouchControls } from '../ui/touch.ts';
+import { Hud } from '../ui/hud.ts';
 import { sfx, type FartVoice } from '../audio/sfx.ts';
 import { drawRing } from '../render/ring.ts';
 import { drawLevel, makeWaveTexture, type LevelView } from '../render/level.ts';
@@ -101,7 +101,7 @@ export class GameScene extends Phaser.Scene {
   private puffs: Puff[] = [];
   private puffCarry = [0, 0, 0, 0];
   private waves!: Phaser.GameObjects.TileSprite;
-  private hud!: Phaser.GameObjects.Text;
+  private hud!: Hud;
   private banner!: Phaser.GameObjects.Text;
   private victory!: Phaser.GameObjects.Container;
   private victoryText!: Phaser.GameObjects.Text;
@@ -199,15 +199,6 @@ export class GameScene extends Phaser.Scene {
       }));
     }
 
-    this.hud = this.add.text(16, 16, '', {
-      fontFamily: TEXT_FONT,
-      fontSize: '15px',
-      color: '#f4f1ea',
-      stroke: '#2b2d42',
-      strokeThickness: 4,
-      lineSpacing: 4,
-    }).setScrollFactor(0).setDepth(10);
-
     this.banner = this.add.text(0, 0, '', {
       fontFamily: TEXT_FONT,
       fontSize: '44px',
@@ -225,7 +216,7 @@ export class GameScene extends Phaser.Scene {
     cam.centerOn(body.x, body.y);
 
     // The main camera draws the world (and zooms); the UI camera draws only the HUD.
-    const ui = [this.hud, this.banner, this.victory];
+    const ui = [this.banner, this.victory];
     this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
     cam.ignore(ui);
     this.uiCam.ignore(this.children.list.filter((o) => !ui.includes(o as never)));
@@ -244,6 +235,8 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    this.hud = new Hud(!!this.touch);
+
     const onResize = () => this.layout();
     this.layout();
     this.scale.on('resize', onResize);
@@ -252,6 +245,7 @@ export class GameScene extends Phaser.Scene {
       document.getElementById('tuning')?.remove();
       this.touch?.destroy();
       this.touch = null;
+      this.hud.destroy();
       this.stopVoices();
       this.driver.destroy();
     });
@@ -409,26 +403,22 @@ export class GameScene extends Phaser.Scene {
 
   private updateHud() {
     const d = this.driver;
-    const total = this.level.checkpoints.length;
-    const status = `Time ${formatTime(d.timeMs())}   Checkpoint ${d.checkpoint() + 1}/${total}   Pops ${d.pops()}`;
     const best = this.loadBest();
-    if (this.touch) {
-      // Small screens: just the race status; the buttons replace the key hints.
-      const lines = [status];
-      if (d.phase() === 'ready') lines.push('Hold your buttons to fart.');
-      if (best !== null) lines.push(`Best: ${formatTime(best)}`);
-      this.hud.setText(lines);
-      return;
-    }
-    const lines = [
-      `${GAME_NAME} · ${this.level.name} · ${DIFFICULTY_LABELS[d.difficulty()]}`,
-      status,
-      ...d.hudLines(),
-    ];
-    lines.push(`M sound: ${sfx.isMuted ? 'off' : 'on'}`);
-    if (d.phase() === 'ready') lines.push('Hold your keys to fart. The timer starts with the first fart.');
-    if (best !== null) lines.push(`Best: ${formatTime(best)}`);
-    this.hud.setText(lines);
+    const info = d.hudInfo();
+    const hints = [...info.hints, { key: 'M', label: sfx.isMuted ? 'Sound off' : 'Sound on', off: sfx.isMuted }];
+    this.hud.update({
+      levelName: this.level.name,
+      difficulty: d.difficulty(),
+      difficultyLabel: DIFFICULTY_LABELS[d.difficulty()],
+      timeText: formatTime(d.timeMs()),
+      checkpoint: d.checkpoint() + 1,
+      checkpoints: this.level.checkpoints.length,
+      pops: d.pops(),
+      bestText: best === null ? null : formatTime(best),
+      ...info,
+      hints,
+      ready: d.phase() === 'ready',
+    });
   }
 
   private layout() {
@@ -437,8 +427,6 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setZoom(Math.min(1, width / VIEW_WIDTH, height / VIEW_HEIGHT));
     this.uiCam.setSize(width, height);
     const small = width < 700 || height < 500;
-    this.hud.setFontSize(small ? 13 : 15);
-    this.hud.setPosition(small ? 10 : 16, small ? (this.touch ? 52 : 10) : this.touch ? 60 : 16);
     this.banner.setFontSize(small ? 32 : 44);
     this.banner.setPosition(width / 2, height * 0.3);
     this.victoryFit = Math.min(1, width / 480);

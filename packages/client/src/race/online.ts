@@ -11,6 +11,7 @@ import {
   type RunPhase,
 } from '@toot/shared';
 import type { GameRoom } from '../net.ts';
+import type { KeyHint } from '../ui/hud.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
 import { seatLooks } from '../render/looks.ts';
 import type { AnimalLook } from '../render/animals.ts';
@@ -140,13 +141,13 @@ export class OnlineDriver implements RaceDriver {
     return this.state.hostId === this.room.sessionId;
   }
 
-  hudLines() {
-    const keys = [0, 1, 2, 3].filter((i) => this.isMine(i)).map((i) => SEAT_KEYS[i]).join(' ');
-    const lines = [`Room ${this.room.roomId} · ${this.state.players.size} players · your keys: ${keys || 'none'}`];
-    lines.push(this.isHost ? 'Host: R restart · L lobby · Esc leave' : 'Esc leave');
-    if (this.voice?.joined) lines.push(`Voice: mic ${this.voice.isMicMuted ? 'muted' : 'on'} · V to ${this.voice.isMicMuted ? 'unmute' : 'mute'}`);
-    else lines.push('Voice: off (join it in the lobby)');
-    return lines;
+  hudInfo() {
+    const keys = [0, 1, 2, 3].filter((i) => this.isMine(i)).map((i) => SEAT_KEYS[i]!);
+    const hints: KeyHint[] = this.isHost
+      ? [{ key: 'R', label: 'Restart' }, { key: 'L', label: 'Lobby' }, { key: 'Esc', label: 'Leave' }]
+      : [{ key: 'Esc', label: 'Leave' }];
+    if (this.voice?.joined) hints.push({ key: 'V', label: this.voice.isMicMuted ? 'Mic muted' : 'Mic on', off: this.voice.isMicMuted });
+    return { room: this.room.roomId, players: this.state.players.size, keys, hints };
   }
 
   victoryHint() {

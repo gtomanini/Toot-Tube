@@ -72,8 +72,16 @@ export class SoloDriver implements RaceDriver {
     this.config = { ...DIFFICULTIES[d] };
   }
 
-  hudLines() {
-    return ['Solo · 1-4 difficulty · R restart · T tuning · Esc menu'];
+  hudInfo() {
+    return {
+      keys: [...SEAT_KEYS],
+      hints: [
+        { key: '1-4', label: 'Difficulty' },
+        { key: 'R', label: 'Restart' },
+        { key: 'T', label: 'Tuning' },
+        { key: 'Esc', label: 'Menu' },
+      ],
+    };
   }
 
   victoryHint() {
