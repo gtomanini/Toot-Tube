@@ -1,6 +1,6 @@
 import { RAFT_RADIUS, type PhysicsConfig } from './config.ts';
 import { BRANCH_RADIUS, THORN_REACH, distanceToSegment, levelSegments, type LevelData, type Vec2 } from './level.ts';
-import { createRaft, stepRaft, type RaftBody, type SeatInputs, type StepWorld } from './physics.ts';
+import { createRaft, fartDirection, stepRaft, type RaftBody, type SeatInputs, type StepWorld } from './physics.ts';
 
 /**
  * ready: waiting for the first fart (the timer has not started).
@@ -14,6 +14,11 @@ export type RunPhase = 'ready' | 'running' | 'popped' | 'finished';
 export const POP_DURATION = 1.2;
 /** Hits slower than this do not produce an impact event. */
 const MIN_IMPACT_SPEED = 60;
+
+/** Bruno's power: while he farts, a poop drops out this many times per second on average. */
+export const POOP_RATE = 0.7;
+/** Extra push (units/s, along his fart) each poop gives the tube. */
+export const POOP_BOOST = 120;
 
 export interface RunState {
   body: RaftBody;
@@ -32,6 +37,8 @@ export type RunEvent =
   | { type: 'pop'; x: number; y: number }
   | { type: 'respawn' }
   | { type: 'checkpoint'; index: number }
+  /** Bruno dropped a poop from `seat` (it also gave the tube a little boost). */
+  | { type: 'poop'; seat: number }
   | { type: 'finish'; timeMs: number };
 
 export interface LevelWorld extends StepWorld {
@@ -68,8 +75,20 @@ export function touchesHazard(body: RaftBody, level: LevelData): boolean {
   return false;
 }
 
-/** Advances the race by `dt` seconds. Mutates `run` and returns what happened. */
-export function stepRun(run: RunState, inputs: SeatInputs, cfg: PhysicsConfig, world: LevelWorld, dt: number): RunEvent[] {
+/**
+ * Advances the race by `dt` seconds. Mutates `run` and returns what happened.
+ * `poopers` marks the seats with Bruno's poop power (see characters.ts); `random` is
+ * injectable so tests can be deterministic.
+ */
+export function stepRun(
+  run: RunState,
+  inputs: SeatInputs,
+  cfg: PhysicsConfig,
+  world: LevelWorld,
+  dt: number,
+  poopers: readonly boolean[] = [],
+  random: () => number = Math.random,
+): RunEvent[] {
   const events: RunEvent[] = [];
   const level = world.level;
   const idle: SeatInputs = [false, false, false, false];
@@ -104,6 +123,15 @@ export function stepRun(run: RunState, inputs: SeatInputs, cfg: PhysicsConfig, w
       events.push({ type: 'respawn' });
     }
     return events;
+  }
+
+  // Bruno's power: now and then a poop drops out while he farts, with a little extra push.
+  for (let seat = 0; seat < 4; seat++) {
+    if (!poopers[seat] || !inputs[seat] || random() >= POOP_RATE * dt) continue;
+    const gas = fartDirection(run.body, seat, cfg);
+    run.body.vx -= gas.x * POOP_BOOST;
+    run.body.vy -= gas.y * POOP_BOOST;
+    events.push({ type: 'poop', seat });
   }
 
   const { impacts } = stepRaft(run.body, inputs, cfg, world, dt);

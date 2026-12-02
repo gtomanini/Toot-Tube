@@ -30,12 +30,20 @@ a while the first connection can take up to a minute.
 | **Cotoco** | White cat with no ears |
 | **Emily** | Gray tabby cat |
 | **Nora** | Calico cat: white with orange and black patches |
-| **Bruno** | Brown tabby cat whose back legs are paralyzed; he gets around in a little wheelchair |
-| **Foguete** | Black and tan miniature pinscher (small, with a higher-pitched toot) |
+| **Bruno** | Brown tabby cat whose back legs are paralyzed; he gets around in a little wheelchair. **Special power:** see below |
+| **Foguete** | Brown miniature pinscher (small, with a higher-pitched toot) |
+| **Jojo** | White dog with black markings |
 | Biscuit | Golden dog |
 | Patches | White dog with brown spots |
 | Mocha | Brown dog |
 | Bandit | Gray and white dog |
+
+### Bruno's special power
+
+While Bruno farts, now and then (about once every 1.5 seconds on average) a poop drops out
+behind him and gives the tube an **extra push** in the direction of his fart. The poops float
+on the river for a few seconds and then sink; they do not get in anyone's way. Online, the
+server decides when they drop, so everyone sees the same thing.
 
 ### Voice chat
 

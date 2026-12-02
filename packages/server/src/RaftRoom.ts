@@ -14,8 +14,10 @@ import {
   buildWorld,
   createRun,
   handOverSeats,
+  poopSeats,
   randomRoomCode,
   sanitizeLook,
+  seatLookIndices,
   stepRun,
   type Difficulty,
   type JoinOptions,
@@ -163,7 +165,9 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
     if (!run || this.state.phase === 'lobby') return;
     const inputs = this.state.seats.map((s) => s.holding);
     const cfg = DIFFICULTIES[this.state.difficulty as Difficulty] ?? DIFFICULTIES.normal;
-    for (const e of stepRun(run, inputs, cfg, this.world, dt)) {
+    // Same rule as the client: which seat shows which character (Bruno has the poop power).
+    const looks = seatLookIndices(this.state.seats.map((s) => s.owner), (id) => this.state.players.get(id)?.look);
+    for (const e of stepRun(run, inputs, cfg, this.world, dt, poopSeats(looks))) {
       if (e.type === 'impact') {
         const now = Date.now();
         if (e.speed < MIN_BROADCAST_IMPACT || now - this.lastImpactMs < 120) continue;

@@ -1,38 +1,13 @@
-import { LOOK_COUNT } from '@toot/shared';
+import { seatLookIndices } from '@toot/shared';
 import { LOOKS, drawAnimal, type AnimalLook } from './animals.ts';
 import { CanvasPen } from './canvasPen.ts';
 
 /**
- * Which look each seat shows. A player's first seat uses the look they picked; any extra
- * seats they control get looks nobody picked, so a solo player is not four identical cats.
+ * Which character each seat shows (rule in shared/characters.ts, so the server agrees on
+ * where Bruno sits).
  */
 export function seatLooks(owners: readonly string[], lookOf: (id: string) => number | undefined): AnimalLook[] {
-  const used = new Set<number>();
-  for (const id of owners) {
-    const look = id ? lookOf(id) : undefined;
-    if (look !== undefined) used.add(look);
-  }
-  const seen = new Set<string>();
-  let spare = 0;
-  const nextSpare = () => {
-    for (let k = 0; k < LOOK_COUNT; k++) {
-      const candidate = (spare + k) % LOOK_COUNT;
-      if (!used.has(candidate)) {
-        used.add(candidate);
-        spare = candidate + 1;
-        return candidate;
-      }
-    }
-    return spare++ % LOOK_COUNT;
-  };
-  return owners.map((id, seat) => {
-    if (!id) return LOOKS[seat % LOOKS.length]!;
-    if (!seen.has(id)) {
-      seen.add(id);
-      return LOOKS[lookOf(id) ?? seat]!;
-    }
-    return LOOKS[nextSpare()]!;
-  });
+  return seatLookIndices(owners, lookOf).map((i) => LOOKS[i] ?? LOOKS[0]!);
 }
 
 /** A small canvas with the animal facing up, for the menu and lobby. */

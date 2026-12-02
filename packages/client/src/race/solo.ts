@@ -4,6 +4,8 @@ import {
   SEAT_KEYS,
   buildWorld,
   createRun,
+  poopSeats,
+  seatLookIndices,
   stepRun,
   type Difficulty,
   type LevelData,
@@ -39,7 +41,7 @@ export class SoloDriver implements RaceDriver {
     const events: RunEvent[] = [];
     this.accumulator += dt;
     while (this.accumulator >= FIXED_STEP) {
-      events.push(...stepRun(this.run, this.held, this.config, this.world, FIXED_STEP));
+      events.push(...stepRun(this.run, this.held, this.config, this.world, FIXED_STEP, this.poopers));
       this.accumulator -= FIXED_STEP;
     }
     return events;
@@ -58,6 +60,8 @@ export class SoloDriver implements RaceDriver {
   }
 
   private myLooks = seatLooks(['me', 'me', 'me', 'me'], () => loadLook());
+  /** Seats with Bruno's poop power (same rule as online). */
+  private poopers = poopSeats(seatLookIndices(['me', 'me', 'me', 'me'], () => loadLook()));
 
   looks(): AnimalLook[] {
     return this.myLooks;

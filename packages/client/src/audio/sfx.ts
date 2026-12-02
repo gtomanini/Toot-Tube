@@ -219,6 +219,25 @@ class Sfx {
     });
   }
 
+  /** A poop landing in the water. */
+  plop() {
+    const r = this.ready();
+    if (!r) return;
+    const { ctx, out } = r;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.35, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    g.connect(out);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.12);
+    osc.connect(g);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
   checkpoint() {
     this.notes([660, 990], 0.1, 'triangle', 0.25);
   }

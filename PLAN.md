@@ -205,10 +205,15 @@ Each stage ends with something playable and verifiable.
   Use CC0 sounds or record/generate our own.
 - **Done when:** you want to show it to your friends.
 - Notes:
-  - 10 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
+  - 11 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
     Bilu (black), Cotoco (white, no ears), Emily (gray tabby), Nora (calico) and Bruno (brown
-    tabby in a wheelchair, back legs paralyzed); dogs Foguete (miniature pinscher), Biscuit,
-    Patches, Mocha and Bandit. Dark-furred characters get colored eyes.
+    tabby in a wheelchair, back legs paralyzed); dogs Foguete (brown miniature pinscher), Jojo
+    (white with black markings), Biscuit, Patches, Mocha and Bandit. Dark-furred characters get
+    colored eyes.
+  - Bruno's power (in the shared simulation, `stepRun`): while he farts, a poop drops at
+    `POOP_RATE` per second (random, decided by the server online) and pushes the tube by
+    `POOP_BOOST` along his fart. Which seat shows which character is a shared rule
+    ([characters.ts](packages/shared/src/characters.ts)) so the server knows where Bruno sits.
     A player's extra seats get looks nobody picked ([looks.ts](packages/client/src/render/looks.ts)).
   - Faces: animals blink now and then and squint while farting.
   - Juice: wake rings behind the moving tube, a squash when it hits something, camera shake on

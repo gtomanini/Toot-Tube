@@ -45,9 +45,11 @@ export interface AnimalLook {
   pointyEars?: boolean;
   /** Small, narrow body and head with a long snout. */
   slim?: boolean;
+  /** Tan spots above the eyes (black and tan dogs). */
+  brows?: boolean;
 }
 
-/** The 10 characters players can pick from (index = PlayerView.look). */
+/** The 11 characters players can pick from (index = PlayerView.look). */
 export const LOOKS: AnimalLook[] = [
   { name: 'Bilu', description: 'black cat', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
   { name: 'Biscuit', description: 'golden dog', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
@@ -58,7 +60,8 @@ export const LOOKS: AnimalLook[] = [
   { name: 'Nora', description: 'calico cat (white, orange and black)', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
   { name: 'Bandit', description: 'gray and white dog', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
   { name: 'Bruno', description: 'brown tabby cat on wheels (his back legs are paralyzed)', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
-  { name: 'Foguete', description: 'black and tan miniature pinscher', kind: 'dog', fur: 0x2f2f38, acc: 0xc9844a, muzzle: 0xc9844a, eyes: 0xd9a441, pointyEars: true, slim: true },
+  { name: 'Foguete', description: 'brown miniature pinscher', kind: 'dog', fur: 0xa3653d, acc: 0x6f3f24, muzzle: 0xbb835a, pointyEars: true, slim: true },
+  { name: 'Jojo', description: 'white dog with black markings', kind: 'dog', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */
@@ -257,8 +260,8 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
     g.strokeEllipse(snoutX, 0, snoutW, snoutH);
     g.fillStyle(OUTLINE);
     g.fillCircle(snoutX + snoutW / 2 - 0.3, 0, 0.5);
-    if (a.pointyEars) {
-      // Tan "eyebrow" spots, typical of black and tan pinschers.
+    if (a.brows) {
+      // Tan "eyebrow" spots, typical of black and tan dogs.
       g.fillStyle(a.acc);
       for (const s of [1, -1]) g.fillCircle(3.2, 1.55 * s, 0.32);
     }

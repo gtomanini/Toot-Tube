@@ -50,6 +50,20 @@ function fartPitch(look: AnimalLook, seat: number) {
   return look.slim ? 120 + variation * 0.6 : 78 + variation * 0.6;
 }
 
+/** A poop flying out of Bruno, then floating on the river until it sinks. */
+interface Poop {
+  img: Phaser.GameObjects.Image;
+  vx: number;
+  vy: number;
+  age: number;
+  landed: boolean;
+  spin: number;
+}
+
+/** Flight time before a poop lands in the water, and how long it floats after that. */
+const POOP_FLIGHT = 0.3;
+const POOP_FLOAT = 5;
+
 interface Ripple {
   img: Phaser.GameObjects.Image;
   life: number;
@@ -99,6 +113,7 @@ export class GameScene extends Phaser.Scene {
   private blinkUntil = [0, 0, 0, 0];
   private nextBlink = [0, 0, 0, 0];
   private ripples: Ripple[] = [];
+  private poops: Poop[] = [];
   private rippleCarry = 0;
   /** Short squash of the tube after a hit (0 = none). */
   private squash = 0;
@@ -128,6 +143,7 @@ export class GameScene extends Phaser.Scene {
     this.blinkUntil = [0, 0, 0, 0];
     this.nextBlink = [0, 0, 0, 0].map(() => 1000 + Math.random() * 3000);
     this.ripples = [];
+    this.poops = [];
     this.rippleCarry = 0;
     this.squash = 0;
   }
@@ -263,6 +279,7 @@ export class GameScene extends Phaser.Scene {
     this.renderRaft(dt);
     this.updatePuffs(dt);
     this.updateRipples(dt);
+    this.updatePoops(dt);
 
     const view = this.cameras.main.worldView;
     this.waves.setPosition(view.x - WAVES_MARGIN, view.y - WAVES_MARGIN);
@@ -310,6 +327,9 @@ export class GameScene extends Phaser.Scene {
         this.lift = [0, 0, 0, 0];
         break;
       }
+      case 'poop':
+        this.spawnPoop(e.seat);
+        break;
       case 'checkpoint':
         sfx.checkpoint();
         this.showBanner('Checkpoint!', '#8fe3b0');
@@ -525,7 +545,74 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Bruno's power: a poop shoots out behind his seat, along his fart. */
+  private spawnPoop(seat: number) {
+    const body = this.driver.body();
+    const o = seatOutward(body, seat);
+    const gas = fartDirection(body, seat, this.driver.cfg());
+    const img = this.add.image(body.x + o.x * RAFT_RADIUS * 1.05, body.y + o.y * RAFT_RADIUS * 1.05, 'poop')
+      .setDepth(3.5).setScale(0.6).setRotation(Math.random() * Math.PI * 2);
+    this.uiCam.ignore(img);
+    this.poops.push({
+      img,
+      vx: gas.x * 260 + body.vx * 0.3,
+      vy: gas.y * 260 + body.vy * 0.3,
+      age: 0,
+      landed: false,
+      spin: (Math.random() - 0.5) * 10,
+    });
+  }
+
+  private updatePoops(dt: number) {
+    for (const p of this.poops) {
+      p.age += dt;
+      const drag = Math.exp((p.landed ? -2.5 : -1.5) * dt);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.img.x += p.vx * dt;
+      p.img.y += p.vy * dt;
+      if (!p.landed) {
+        // In the air: a little arc (bigger in the middle of the flight), spinning.
+        const t = Math.min(1, p.age / POOP_FLIGHT);
+        p.img.setScale(0.6 + Math.sin(t * Math.PI) * 0.35);
+        p.img.rotation += p.spin * dt;
+        if (t >= 1) {
+          p.landed = true;
+          p.img.setDepth(2.6).setScale(0.6);
+          sfx.plop();
+          const splash = this.add.image(p.img.x, p.img.y, 'ring').setDepth(2.5).setScale(0.18);
+          this.uiCam.ignore(splash);
+          this.ripples.push({ img: splash, life: RIPPLE_LIFE * 0.6 });
+        }
+      } else {
+        // Floating: bob gently, then sink (fade) at the end.
+        const floatAge = p.age - POOP_FLIGHT;
+        p.img.rotation += Math.sin(floatAge * 2) * 0.2 * dt;
+        p.img.setScale(0.6 + Math.sin(floatAge * 3) * 0.02);
+        p.img.setAlpha(Math.min(1, (POOP_FLOAT - floatAge) / 1.2));
+      }
+    }
+    this.poops = this.poops.filter((p) => {
+      if (p.age < POOP_FLIGHT + POOP_FLOAT) return true;
+      p.img.destroy();
+      return false;
+    });
+  }
+
   private makePuffTextures() {
+    // Poop: three stacked swirls seen from above, with an outline and a shine.
+    const poop = this.make.graphics({}, false);
+    poop.fillStyle(0x6e4423);
+    poop.lineStyle(2.5, 0x2b2d42);
+    for (const [r, dx] of [[14, 0], [10, 2], [6, 3]] as const) {
+      poop.fillCircle(20 + dx, 20 - dx, r);
+      poop.strokeCircle(20 + dx, 20 - dx, r);
+    }
+    poop.fillStyle(0x9a6a3f);
+    poop.fillCircle(18, 14, 3);
+    poop.generateTexture('poop', 40, 40);
+    poop.destroy();
+
     const ring = this.make.graphics({}, false);
     ring.lineStyle(5, 0xd6f0fb);
     ring.strokeCircle(RAFT_RADIUS + 8, RAFT_RADIUS + 8, RAFT_RADIUS + 2);
