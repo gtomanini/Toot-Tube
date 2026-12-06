@@ -3,6 +3,7 @@ import {
   DIFFICULTIES,
   FIXED_STEP,
   LEVELS,
+  levelById,
   LOOK_COUNT,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -82,6 +83,14 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
         this.state.difficulty = difficulty;
       }
     },
+    setLevel: (client: Client, msg: unknown) => {
+      const levelId = (msg as { levelId?: unknown } | null)?.levelId;
+      if (!this.isHost(client) || this.state.phase !== 'lobby') return;
+      if (typeof levelId === 'string' && LEVELS.some((l) => l.id === levelId)) {
+        this.state.levelId = levelId;
+        this.resetRaft();
+      }
+    },
     start: (client: Client) => {
       if (this.isHost(client) && this.state.phase === 'lobby') this.startRace();
     },
@@ -151,7 +160,7 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
   }
 
   private startRace() {
-    const level = LEVELS.find((l) => l.id === this.state.levelId) ?? LEVELS[0]!;
+    const level = levelById(this.state.levelId);
     this.world = buildWorld(level);
     this.run = createRun(level);
     for (const seat of this.state.seats) seat.holding = false;
@@ -200,7 +209,7 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
   }
 
   private resetRaft() {
-    const start = LEVELS[0]!.start;
+    const start = levelById(this.state.levelId).start;
     Object.assign(this.state.raft, { x: start.x, y: start.y, angle: 0, vx: 0, vy: 0, va: 0 });
   }
 }

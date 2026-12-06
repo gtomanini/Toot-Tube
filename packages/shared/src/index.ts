@@ -24,5 +24,16 @@ export * from './characters.ts';
 
 import type { LevelData } from './level.ts';
 import river01 from '../levels/river-01.json' with { type: 'json' };
+import river02 from '../levels/river-02.json' with { type: 'json' };
+import river03 from '../levels/river-03.json' with { type: 'json' };
+import river04 from '../levels/river-04.json' with { type: 'json' };
+import river05 from '../levels/river-05.json' with { type: 'json' };
+import river06 from '../levels/river-06.json' with { type: 'json' };
 
-export const LEVELS: readonly LevelData[] = [river01];
+/** Every level, in play order (roughly easiest first). */
+export const LEVELS: readonly LevelData[] = [river01, river02, river03, river04, river05, river06];
+
+/** The level with this id, or the first one. */
+export function levelById(id: string): LevelData {
+  return LEVELS.find((l) => l.id === id) ?? LEVELS[0]!;
+}

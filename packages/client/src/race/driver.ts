@@ -1,4 +1,4 @@
-import type { Difficulty, PhysicsConfig, RaftBody, RunEvent, RunPhase } from '@toot/shared';
+import type { Difficulty, LevelData, PhysicsConfig, RaftBody, RunEvent, RunPhase } from '@toot/shared';
 import type { AnimalLook } from '../render/animals.ts';
 import type { KeyHint } from '../ui/hud.ts';
 
@@ -22,6 +22,8 @@ export interface RaceDriver {
   update(dt: number, keys: readonly boolean[]): RunEvent[];
   /** Pose to draw this frame (interpolated when online). */
   body(): RaftBody;
+  /** The level being raced. */
+  level(): LevelData;
   phase(): RunPhase;
   timeMs(): number;
   checkpoint(): number;

@@ -43,6 +43,8 @@ export interface ClientMessages {
   signal: { to: string; data: unknown };
   /** Host only. */
   setDifficulty: { difficulty: Difficulty };
+  /** Host only, in the lobby: pick the level (an id from LEVELS). */
+  setLevel: { levelId: string };
   /** Host only: lobby → race. */
   start: Record<string, never>;
   /** Host only: race again from the start. */

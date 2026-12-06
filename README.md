@@ -9,8 +9,8 @@ to coordinate to make it up the river without popping the tube on thorns and bra
 a phone (landscape works best). The server runs on Render's free plan, so if nobody played for
 a while the first connection can take up to a minute.
 
-> Status: **Stage 4 (art and sound)**. Up to 4 players race the first level, *Lazy River*,
-> together through a room code, each with the cat or dog they picked. Every sound is
+> Status: **Stage 4 (art and sound)**. Up to 4 players race any of the
+> [6 levels](#levels) together through a room code, each with the cat or dog they picked. Every sound is
 > synthesized in the browser. Solo (offline) play is still available. See [PLAN.md](PLAN.md).
 
 ## How to play
@@ -19,8 +19,24 @@ a while the first connection can take up to a minute.
    **Create room**.
 2. Share the 4-letter **room code** (or the invite link) with your friends. They type it and
    click **Join**.
-3. Anyone can change their animal in the lobby. The host picks the difficulty and clicks
-   **Start race**.
+3. Anyone can change their animal in the lobby. The host picks the level and the difficulty
+   and clicks **Start race**.
+
+To play alone, pick a level in the menu and click **Play solo**.
+
+### Levels
+
+| # | Level | What makes it tricky |
+|---|---|---|
+| 1 | Lazy River | A calm warm-up with a few rocks, thorns and branches |
+| 2 | Pebble Run | A slalom through lots of rocks: bumpy but rarely dangerous |
+| 3 | Bramble Bends | A snaking river with thorny branches at every bend |
+| 4 | Thorn Lagoon | The river opens into a wide lake full of floating thorn balls |
+| 5 | The Narrows | A tight zig-zag canyon where the tube barely fits |
+| 6 | Gassy Gauntlet | The long finale, with four checkpoints and everything at once |
+
+Every level is checked by `npm run check:levels`: a free path must exist from the start to
+the finish, and an autopilot must be able to finish it on every difficulty.
 
 ### Characters
 
@@ -211,6 +227,7 @@ Things to know about the free plan:
 | `npm run dev:lan` | Same, but the client is reachable from other devices on your network |
 | `npm run build` | Builds the production client into `packages/client/dist` |
 | `npm run typecheck` | Type-checks every package |
+| `npm run check:levels` | Checks that every level can be finished (free path + autopilot) |
 
 ## Project layout
 
@@ -218,12 +235,13 @@ Things to know about the free plan:
 packages/
   shared/    Tube physics, race rules (pops, checkpoints, finish), seat rules, network
              protocol, difficulty values, level format. Used by both client and server.
-    levels/  Levels as JSON (river-01.json = Lazy River)
+    levels/  Levels as JSON (river-01.json = Lazy River ... river-06.json = Gassy Gauntlet)
+    tools/   Level checker (free path + autopilot), run by `npm run check:levels`
   server/    Multiplayer server (Colyseus): rooms with codes, lobby, authoritative physics
   client/    The game in the browser (Phaser 4 + Vite)
     src/ui/      Menu and lobby (HTML over the game), animal picker, touch controls
     src/race/    Race drivers: solo (local simulation) and online (server + interpolation)
-    src/render/  Vector drawing of the tube, the 8 animals and the level
+    src/render/  Vector drawing of the tube, the 11 animals and the levels
     src/audio/   Synthesized sound effects (Web Audio API, no audio files)
     src/voice/   Voice chat (WebRTC mesh, signaling through the game server)
     src/scenes/  Game scenes

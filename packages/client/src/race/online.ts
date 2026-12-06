@@ -1,6 +1,6 @@
 import {
   DIFFICULTIES,
-  LEVELS,
+  levelById,
   RACE_EVENT,
   SEAT_KEYS,
   type Difficulty,
@@ -120,6 +120,7 @@ export class OnlineDriver implements RaceDriver {
   timeMs() { return this.state.timeMs; }
   checkpoint() { return this.state.checkpoint; }
   pops() { return this.state.pops; }
+  level() { return levelById(this.state.levelId); }
   difficulty() { return this.state.difficulty as Difficulty; }
   cfg() { return DIFFICULTIES[this.difficulty()] ?? DIFFICULTIES.normal; }
 
@@ -187,6 +188,3 @@ export class OnlineDriver implements RaceDriver {
   }
 }
 
-export function levelById(id: string) {
-  return LEVELS.find((l) => l.id === id) ?? LEVELS[0]!;
-}

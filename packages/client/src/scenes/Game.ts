@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
   DIFFICULTY_LABELS,
-  LEVELS,
   RAFT_RADIUS,
   SEAT_KEYS,
   fartDirection,
@@ -88,7 +87,7 @@ export interface GameSceneData {
  */
 export class GameScene extends Phaser.Scene {
   private driver!: RaceDriver;
-  private level: LevelData = LEVELS[0]!;
+  private level!: LevelData;
 
   private levelView!: LevelView;
   private raft!: Phaser.GameObjects.Container;
@@ -131,6 +130,7 @@ export class GameScene extends Phaser.Scene {
   /** Phaser reuses the scene object between races, so every per-race field is reset here. */
   init(data: GameSceneData) {
     this.driver = data.driver;
+    this.level = data.driver.level();
     this.animals = [];
     this.labels = [];
     this.lift = [0, 0, 0, 0];

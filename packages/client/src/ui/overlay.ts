@@ -4,6 +4,7 @@ import { SERVER_MAY_BE_ASLEEP } from '../net.ts';
 import {
   DIFFICULTY_LABELS,
   GAME_NAME,
+  LEVELS,
   LOOK_COUNT,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -17,12 +18,23 @@ import {
 
 const NAME_KEY = 'toot-tube:name';
 const LOOK_KEY = 'toot-tube:look';
+const LEVEL_KEY = 'toot-tube:level';
+
+/** One line about each level, shown in the level pickers. */
+const LEVEL_BLURBS: Record<string, string> = {
+  'river-01': 'A calm warm-up',
+  'river-02': 'Bump your way through the rocks',
+  'river-03': 'Thorny branches at every bend',
+  'river-04': 'A wide lake full of thorn balls',
+  'river-05': 'A tight zig-zag canyon',
+  'river-06': 'The long finale: everything at once',
+};
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
 
 export interface MenuActions {
   create(name: string, look: number): void;
   join(code: string, name: string, look: number): void;
-  solo(): void;
+  solo(levelId: string): void;
 }
 
 /** What the lobby shows about the voice chat. */
@@ -41,8 +53,41 @@ export interface LobbyActions {
   togglePeer(id: string): void;
   setLook(look: number): void;
   setDifficulty(d: Difficulty): void;
+  setLevel(levelId: string): void;
   start(): void;
   leave(): void;
+}
+
+/** Level last picked for solo play. */
+export function loadLevelId(): string {
+  try {
+    return window.localStorage.getItem(LEVEL_KEY) ?? LEVELS[0]!.id;
+  } catch {
+    return LEVELS[0]!.id;
+  }
+}
+
+function saveLevelId(id: string) {
+  try {
+    window.localStorage.setItem(LEVEL_KEY, id);
+  } catch {
+    // Storage blocked: the level is just not remembered.
+  }
+}
+
+/** Grid of level buttons, numbered in play order. */
+function levelPicker(selected: string, enabled: boolean, onPick: (id: string) => void): HTMLElement {
+  return el('div', { className: 'levels' }, LEVELS.map((level, i) => {
+    const b = el('button', { className: level.id === selected ? 'level selected' : 'level', disabled: !enabled }, [
+      el('span', { className: 'level-num', textContent: `${i + 1}` }),
+      el('span', { className: 'level-text' }, [
+        el('span', { className: 'level-name', textContent: level.name }),
+        el('span', { className: 'level-blurb', textContent: LEVEL_BLURBS[level.id] ?? '' }),
+      ]),
+    ]);
+    b.addEventListener('click', () => onPick(level.id));
+    return b;
+  }));
 }
 
 function loadName(): string {
@@ -152,10 +197,15 @@ export class Overlay {
     };
     join.addEventListener('click', doJoin);
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
-    const solo = el('button', { className: 'ghost', textContent: 'Play solo (offline)' });
+    const levelSelect = el('select', { className: 'level-select', title: 'Level for solo play' }, LEVELS.map((l, i) =>
+      el('option', { value: l.id, textContent: `${i + 1}. ${l.name}` })));
+    levelSelect.value = LEVELS.some((l) => l.id === loadLevelId()) ? loadLevelId() : LEVELS[0]!.id;
+    levelSelect.addEventListener('change', () => saveLevelId(levelSelect.value));
+    const solo = el('button', { className: 'ghost', textContent: 'Play solo' });
     solo.addEventListener('click', () => {
       saveName(name.value.trim());
-      actions.solo();
+      saveLevelId(levelSelect.value);
+      actions.solo(levelSelect.value);
     });
 
     this.render([
@@ -167,7 +217,7 @@ export class Overlay {
       el('div', { className: 'divider', textContent: 'or join a friend' }),
       el('div', { className: 'row' }, [code, join]),
       err,
-      solo,
+      el('div', { className: 'row solo-row' }, [levelSelect, solo]),
     ]);
     (urlCode ? code : name).focus();
   }
@@ -244,6 +294,8 @@ export class Overlay {
       ...voiceRow,
       el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), lookPicker(state.players.get(me)?.look ?? 0, (l) => actions.setLook(l))]),
       el('p', { className: 'hint', textContent: 'Each seat has its own key. Hold your keys to fart.' }),
+      el('h2', { textContent: 'Level' }),
+      levelPicker(state.levelId, isHost, (id) => actions.setLevel(id)),
       el('h2', { textContent: 'Difficulty' }),
       difficulty,
       start,

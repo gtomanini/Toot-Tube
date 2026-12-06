@@ -9,7 +9,8 @@
     "dev": "concurrently -k -n server,client -c magenta,cyan \"npm run dev -w @toot/server\" \"npm run dev -w @toot/client\"",
     "dev:lan": "concurrently -k -n server,client -c magenta,cyan \"npm run dev -w @toot/server\" \"npm run dev:lan -w @toot/client\"",
     "build": "npm run build -w @toot/client",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check:levels": "tsx packages/shared/tools/check-levels.ts"
   },
   "engines": {
     "node": ">=24"

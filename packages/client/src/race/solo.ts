@@ -30,9 +30,9 @@ export class SoloDriver implements RaceDriver {
   /** Mutable copy so the tuning panel can edit it live. */
   config: PhysicsConfig = { ...DIFFICULTIES.normal };
 
-  constructor(private level: LevelData, private onLeave: () => void) {
-    this.world = buildWorld(level);
-    this.run = createRun(level);
+  constructor(private readonly levelData: LevelData, private onLeave: () => void) {
+    this.world = buildWorld(levelData);
+    this.run = createRun(levelData);
   }
 
   update(dt: number, keys: readonly boolean[]): RunEvent[] {
@@ -52,6 +52,7 @@ export class SoloDriver implements RaceDriver {
   timeMs() { return this.run.timeMs; }
   checkpoint() { return this.run.checkpoint; }
   pops() { return this.run.pops; }
+  level() { return this.levelData; }
   difficulty() { return this.diff; }
   cfg() { return this.config; }
 
@@ -100,7 +101,7 @@ export class SoloDriver implements RaceDriver {
   }
 
   restart() {
-    this.run = createRun(this.level);
+    this.run = createRun(this.levelData);
     this.accumulator = 0;
   }
 

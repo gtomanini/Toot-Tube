@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CloseCode } from '@colyseus/sdk';
-import { LEVELS, type RoomStateView } from '@toot/shared';
+import { levelById, type RoomStateView } from '@toot/shared';
 import { createRoom, describeJoinError, joinRoom, type GameRoom } from './net.ts';
 import { Overlay, type VoiceView } from './ui/overlay.ts';
 import { SoloDriver } from './race/solo.ts';
@@ -39,9 +39,9 @@ export class App {
     this.endRace();
     this.lobbySignature = '';
     this.overlay.showMenu({
-      solo: () => {
+      solo: (levelId) => {
         this.overlay.hide();
-        this.startRace(new SoloDriver(LEVELS[0]!, () => this.showMenu()));
+        this.startRace(new SoloDriver(levelById(levelId), () => this.showMenu()));
       },
       create: (name, look) => this.connect(() => createRoom({ name, look })),
       join: (code, name, look) => this.connect(() => joinRoom(code, { name, look })),
@@ -96,13 +96,14 @@ export class App {
       const seats = Array.from(state.seats).map((s) => s.owner).join();
       const names: string[] = [];
       state.players.forEach((p, id) => names.push(`${id}:${p.name}:${p.look}:${p.voice}:${p.micMuted}`));
-      const signature = `${state.hostId}|${state.difficulty}|${seats}|${names.join()}`;
+      const signature = `${state.hostId}|${state.difficulty}|${state.levelId}|${seats}|${names.join()}`;
       if (!force && signature === this.lobbySignature) return;
       this.lobbySignature = signature;
       const voice = this.voice;
       this.overlay.showLobby(state, room.sessionId, room.roomId, this.voiceView(), {
         setLook: (look) => room.send('setLook', { look }),
         setDifficulty: (difficulty) => room.send('setDifficulty', { difficulty }),
+        setLevel: (levelId) => room.send('setLevel', { levelId }),
         start: () => room.send('start', {}),
         leave: () => void room.leave(),
         joinVoice: () => void voice?.join(),

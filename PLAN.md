@@ -251,6 +251,16 @@ Each stage ends with something playable and verifiable.
 - Tested by emulating phone sizes and touch in the browser pane; still to test on real
   devices (iPhone Safari and Android Chrome) once deployed.
 
+### Extra — Five more levels ✅
+- Six levels in all, roughly easiest first: Lazy River, Pebble Run (rock slalom), Bramble
+  Bends (branches at every bend), Thorn Lagoon (a wide lake full of thorn balls), The Narrows
+  (tight zig-zag canyon) and Gassy Gauntlet (long finale, four checkpoints).
+- The host picks the level in the lobby (`setLevel` message, lobby only); solo players pick
+  it in the menu (remembered in localStorage). Best times are kept per level and difficulty.
+- `npm run check:levels` ([tools/](packages/shared/tools)) checks every level: a grid search
+  for a free path that keeps clear of hazards, then an autopilot that farts along that path
+  with the real physics and must finish without popping.
+
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
   chosen by the host in the lobby.
@@ -270,7 +280,7 @@ Each stage ends with something playable and verifiable.
 ## 5. Out of the MVP (ideas for later)
 
 - Gamepad support
-- More levels, whirlpools, moving logs, alligators
+- Whirlpools, moving logs, alligators
 - Emotes and quick pings ("me!", "wait!")
 - Best-time leaderboard per level
 - More animals and accessories (hats, glasses)

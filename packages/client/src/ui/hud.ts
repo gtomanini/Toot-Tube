@@ -119,7 +119,7 @@ export class Hud {
 
     this.prompt.hidden = !s.ready;
     if (this.touch) this.prompt.replaceChildren(text('Hold your buttons to fart!'));
-    else this.prompt.replaceChildren(text('Hold '), ...s.keys.map((k) => kbd(k)), text(' to fart! The timer starts with the first one.'));
+    else this.prompt.replaceChildren(text('Hold '), ...s.keys.map((k) => kbd(k)), text(' to fart!'));
   }
 
   destroy() {
