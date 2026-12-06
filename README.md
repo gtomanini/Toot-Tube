@@ -77,10 +77,10 @@ next to their animals on the tube, and you can mute any other player just for yo
   the small messages that connect them. Each player can see the others' IP addresses, as in
   any peer-to-peer call.
 - Browsers only allow the microphone on **localhost or HTTPS**. Over `npm run dev:lan`
-  (plain http) voice chat is not available; it comes with HTTPS in Stage 6.
+  (plain http) voice chat is not available; it works on the live site, which uses HTTPS.
 - A public STUN server (Google's) is used to get through home routers. Some networks
-  (mobile carriers, offices) also need a TURN relay server, planned for Stage 6. You can set
-  your own with `VITE_ICE_SERVERS` (see below).
+  (mobile carriers, offices) also need a TURN relay server, which is not set up yet. You can
+  set your own with `VITE_ICE_SERVERS` (see below).
 - The browser pane inside some apps blocks the microphone; use a regular browser.
 
 Your first seat shows the animal you picked. If you control more than one seat, the extra ones
@@ -178,7 +178,8 @@ npm run dev:lan
 
 Vite prints a `Network` address such as `http://192.168.0.10:5173`. Friends on the same Wi-Fi
 open that address. The client connects to the game server on the same host, port 2567, so your
-firewall must allow that port. Playing over the internet comes in Stage 6.
+firewall must allow that port. To play over the internet, use the
+[live game](https://toot-tube.onrender.com/) or deploy your own copy ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ### Server settings
 
@@ -195,37 +196,11 @@ Client setting (read by Vite at build/dev time):
 | `VITE_SERVER_URL` | same host, port 2567 | Address of the game server, e.g. `wss://toot-tube-server.onrender.com` |
 | `VITE_ICE_SERVERS` | Google STUN | JSON list of WebRTC ICE servers for voice chat, e.g. `[{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]` |
 
-## Deploying to Render (free)
+## Deploying
 
-The repository has a [render.yaml](render.yaml) Blueprint that creates two free services:
-
-| Service | What it is | Address |
-|---|---|---|
-| `toot-tube-server` | The multiplayer server (Node, WebSocket) | `wss://toot-tube-server.onrender.com` |
-| `toot-tube` | The game page (static files, HTTPS) | `https://toot-tube.onrender.com` |
-
-1. Create a free account at [render.com](https://render.com) and connect your GitHub account.
-   Give Render access to this repository (it is private, so you have to allow it explicitly).
-2. In the Render dashboard, choose **New → Blueprint**, pick this repository and confirm.
-   Render reads `render.yaml` and creates both services.
-3. When the server finishes deploying, check its URL on its page in the dashboard. If it is
-   not exactly `toot-tube-server.onrender.com` (Render adds a suffix when a name is taken),
-   open the `toot-tube` site → **Environment**, set `VITE_SERVER_URL` to
-   `wss://<the server address>` and redeploy the site.
-4. Open the site's URL and play. Share it with your friends.
-
-Every push to `main` redeploys both services automatically.
-
-Things to know about the free plan:
-
-- The server **sleeps after about 15 minutes without players**. The first person to connect
-  waits up to a minute while it wakes up (the menu says so). During a race it stays awake.
-- Free web services have limited CPU, memory and bandwidth; a few casual rooms at a time are
-  fine.
-- Voice chat works over HTTPS. For players on strict networks, add a TURN server: create
-  credentials with a TURN provider and set `VITE_ICE_SERVERS` on the site (see
-  [Server settings](#server-settings)), then redeploy. Anything in `VITE_*` ends up in the
-  page, so use credentials meant to be public or short-lived.
+The game is deployed on Render's free plan with the [render.yaml](render.yaml) Blueprint:
+every push to `main` redeploys it. The steps, and what to know about the free plan, are in
+[docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Scripts
 
@@ -253,6 +228,8 @@ packages/
     src/audio/   Synthesized sound effects (Web Audio API, no audio files)
     src/voice/   Voice chat (WebRTC mesh, signaling through the game server)
     src/scenes/  Game scenes
+docs/        DEPLOY.md: how the live game is deployed on Render
+render.yaml  Render Blueprint (server + static site)
 ```
 
 ## Tech

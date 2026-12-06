@@ -277,7 +277,7 @@ Each stage ends with something playable and verifiable.
 
 ### Stage 6 — Release
 - In progress: deployment to Render is set up with [render.yaml](render.yaml) (free web
-  service for the server, free static site for the client). See the README for the steps.
+  service for the server, free static site for the client). See [docs/DEPLOY.md](docs/DEPLOY.md) for the steps.
 - The client is static: it can be served by the local Apache or any static host.
 - The server goes to Fly.io, Render or a VPS, over `wss://`.
 - HTTPS for the client (needed for the voice chat microphone) and a TURN server for voice.
