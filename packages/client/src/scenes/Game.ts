@@ -274,6 +274,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePuffs(dt);
     this.updateRipples(dt);
     this.updatePoops(dt);
+    this.levelView.update(dt);
 
     const view = this.cameras.main.worldView;
     this.waves.setPosition(view.x - WAVES_MARGIN, view.y - WAVES_MARGIN);

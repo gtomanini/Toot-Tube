@@ -61,7 +61,7 @@ export const LOOKS: AnimalLook[] = [
   { name: 'Bandit', description: 'gray and white dog', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
   { name: 'Bruno', description: 'brown tabby cat on wheels (his back legs are paralyzed)', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
   { name: 'Foguete', description: 'brown miniature pinscher', kind: 'dog', fur: 0xa3653d, acc: 0x6f3f24, muzzle: 0xbb835a, pointyEars: true, slim: true },
-  { name: 'Jojo', description: 'white dog with black markings', kind: 'dog', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
+  { name: 'Jojo', description: 'white cat with black markings', kind: 'cat', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */

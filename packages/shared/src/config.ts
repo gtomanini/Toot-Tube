@@ -19,13 +19,15 @@ export interface PhysicsConfig {
   friction: number;
   /** Fart angle in degrees. 0 = straight (no spin). */
   fartAngleDeg: number;
+  /** Strength of the river currents (1 = as drawn in the level). */
+  current: number;
 }
 
 export const DIFFICULTIES: Record<Difficulty, PhysicsConfig> = {
-  easy: { thrust: 560, linearDrag: 1.6, angularDrag: 2.5, restitution: 0.3, friction: 0.25, fartAngleDeg: 0 },
-  normal: { thrust: 500, linearDrag: 1.0, angularDrag: 1.8, restitution: 0.5, friction: 0.35, fartAngleDeg: 0 },
-  hard: { thrust: 500, linearDrag: 1.0, angularDrag: 1.8, restitution: 0.5, friction: 0.35, fartAngleDeg: 12 },
-  chaos: { thrust: 450, linearDrag: 0.5, angularDrag: 1.0, restitution: 0.8, friction: 0.45, fartAngleDeg: 20 },
+  easy: { thrust: 560, linearDrag: 1.6, angularDrag: 2.5, restitution: 0.3, friction: 0.25, fartAngleDeg: 0, current: 0.6 },
+  normal: { thrust: 500, linearDrag: 1.0, angularDrag: 1.8, restitution: 0.5, friction: 0.35, fartAngleDeg: 0, current: 1 },
+  hard: { thrust: 500, linearDrag: 1.0, angularDrag: 1.8, restitution: 0.5, friction: 0.35, fartAngleDeg: 12, current: 1 },
+  chaos: { thrust: 450, linearDrag: 0.5, angularDrag: 1.0, restitution: 0.8, friction: 0.45, fartAngleDeg: 20, current: 1.2 },
 };
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {

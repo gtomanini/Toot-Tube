@@ -17,6 +17,7 @@ import {
   stepRun,
   type Difficulty,
   type LevelData,
+  type RunEvent,
   type Vec2,
 } from '../src/index.ts';
 
@@ -145,7 +146,7 @@ export interface AutopilotResult {
  * holds the seats whose push points the way it wants to accelerate. After a pop, it plans a
  * new path from the respawn point.
  */
-export function autopilot(level: LevelData, difficulty: Difficulty, limitSeconds = 300): AutopilotResult {
+export function autopilot(level: LevelData, difficulty: Difficulty, limitSeconds = 300, onEvent?: (e: RunEvent) => void): AutopilotResult {
   const cfg = DIFFICULTIES[difficulty];
   const world = buildWorld(level);
   const run = createRun(level);
@@ -176,6 +177,7 @@ export function autopilot(level: LevelData, difficulty: Difficulty, limitSeconds
     }
     const events = stepRun(run, inputs, cfg, world, FIXED_STEP, [], () => 1);
     for (const e of events) {
+      onEvent?.(e);
       if (e.type === 'respawn') {
         path = safestPath(level, run.body) ?? path;
         idx = 0;

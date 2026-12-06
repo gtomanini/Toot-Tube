@@ -23,6 +23,23 @@ export interface Checkpoint {
   spawn: Vec2;
 }
 
+/**
+ * A stretch of river where the water flows: it carries the tube along at (vx, vy) units/s.
+ * Covers the river between y0 (bottom) and y1 (top), and optionally only xMin..xMax.
+ * The flow fades in and out near the edges.
+ */
+export interface Current {
+  y0: number;
+  y1: number;
+  vx: number;
+  vy: number;
+  xMin?: number;
+  xMax?: number;
+}
+
+/** Distance over which a current fades in at its ends (and sides, when it has them). */
+export const CURRENT_FADE = 120;
+
 /** Level format. The river runs from the bottom (start) to the top (negative y). */
 export interface LevelData {
   id: string;
@@ -39,6 +56,8 @@ export interface LevelData {
   /** Thorny branches: touching one pops the tube. */
   branches: Segment[];
   checkpoints: Checkpoint[];
+  /** Flowing water. Optional: without it the river is still. */
+  currents?: Current[];
   /** The race ends when the tube center goes above this y. */
   finishY: number;
 }
@@ -80,6 +99,25 @@ export function bankXAt(bank: readonly Vec2[], y: number): number {
     }
   }
   return (y > bank[0]!.y ? bank[0]! : bank[bank.length - 1]!).x;
+}
+
+/** Water velocity at a point (zero where the river is still). */
+export function currentAt(currents: readonly Current[] | undefined, x: number, y: number): Vec2 {
+  let vx = 0;
+  let vy = 0;
+  if (!currents) return { x: vx, y: vy };
+  for (const c of currents) {
+    const lo = Math.min(c.y0, c.y1);
+    const hi = Math.max(c.y0, c.y1);
+    if (y < lo || y > hi) continue;
+    let k = Math.min(1, (y - lo) / CURRENT_FADE, (hi - y) / CURRENT_FADE);
+    if (c.xMin !== undefined) k = Math.min(k, (x - c.xMin) / (CURRENT_FADE / 2));
+    if (c.xMax !== undefined) k = Math.min(k, (c.xMax - x) / (CURRENT_FADE / 2));
+    if (k <= 0) continue;
+    vx += c.vx * k;
+    vy += c.vy * k;
+  }
+  return { x: vx, y: vy };
 }
 
 /** Distance from point (px, py) to a segment. */

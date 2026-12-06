@@ -46,7 +46,7 @@ export interface LevelWorld extends StepWorld {
 }
 
 export function buildWorld(level: LevelData): LevelWorld {
-  return { level, segments: levelSegments(level), rocks: level.rocks };
+  return { level, segments: levelSegments(level), rocks: level.rocks, currents: level.currents };
 }
 
 export function createRun(level: LevelData): RunState {

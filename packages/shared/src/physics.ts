@@ -1,5 +1,5 @@
 import { RAFT_RADIUS, type PhysicsConfig } from './config.ts';
-import type { Rock, Segment } from './level.ts';
+import { currentAt, type Current, type Rock, type Segment } from './level.ts';
 
 export interface RaftBody {
   x: number;
@@ -40,6 +40,7 @@ export function fartDirection(body: RaftBody, seat: number, cfg: PhysicsConfig):
 export interface StepWorld {
   segments: readonly Segment[];
   rocks: readonly Rock[];
+  currents?: readonly Current[];
 }
 
 export interface StepResult {
@@ -66,8 +67,12 @@ export function stepRaft(body: RaftBody, inputs: SeatInputs, cfg: PhysicsConfig,
 
   const lin = Math.exp(-cfg.linearDrag * dt);
   const ang = Math.exp(-cfg.angularDrag * dt);
-  body.vx *= lin;
-  body.vy *= lin;
+  // Drag works against the water, so in a current the tube drifts along with the flow.
+  const water = currentAt(world.currents, body.x, body.y);
+  const wx = water.x * cfg.current;
+  const wy = water.y * cfg.current;
+  body.vx = wx + (body.vx - wx) * lin;
+  body.vy = wy + (body.vy - wy) * lin;
   body.va *= ang;
 
   body.x += body.vx * dt;

@@ -15,6 +15,7 @@ const SLIDERS: SliderDef[] = [
   { key: 'restitution', label: 'Bounce', min: 0, max: 1, step: 0.05 },
   { key: 'friction', label: 'Friction (spin on hit)', min: 0, max: 1, step: 0.05 },
   { key: 'fartAngleDeg', label: 'Fart angle (°)', min: 0, max: 45, step: 1 },
+  { key: 'current', label: 'Current strength', min: 0, max: 2, step: 0.05 },
 ];
 
 /** HTML panel to tune the physics live. Toggled with the T key. */

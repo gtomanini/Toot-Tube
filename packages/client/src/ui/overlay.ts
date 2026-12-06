@@ -27,7 +27,12 @@ const LEVEL_BLURBS: Record<string, string> = {
   'river-03': 'Thorny branches at every bend',
   'river-04': 'A wide lake full of thorn balls',
   'river-05': 'A tight zig-zag canyon',
-  'river-06': 'The long finale: everything at once',
+  'river-06': 'Everything at once',
+  'river-07': 'Big rocks to bounce between',
+  'river-08': 'Branches from both banks: weave through',
+  'river-09': 'Walls of rocks: find the gaps',
+  'river-10': 'Pick a side of the island',
+  'river-11': 'The marathon finale',
 };
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
 

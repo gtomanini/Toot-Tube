@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { bankXAt, type LevelData, type Segment, type Vec2 } from '@toot/shared';
+import { bankXAt, currentAt, type LevelData, type Segment, type Vec2 } from '@toot/shared';
 import { OUTLINE } from './animals.ts';
 import { toPoints } from './points.ts';
 
@@ -17,6 +17,8 @@ const FAR = 4000;
 export interface LevelView {
   /** Paints the checkpoint flags: reached ones turn green. */
   setCheckpointReached(lastReached: number): void;
+  /** Moves the streaks that show the currents. */
+  update(dt: number): void;
 }
 
 /** Draws the whole level (static) and returns handles for the parts that change. */
@@ -29,7 +31,9 @@ export function drawLevel(scene: Phaser.Scene, level: LevelData): LevelView {
   drawThorns(scene, level);
 
   const flags = scene.add.graphics().setDepth(2);
+  const currents = drawCurrents(scene, level);
   const view: LevelView = {
+    update: currents,
     setCheckpointReached(lastReached) {
       flags.clear();
       level.checkpoints.forEach((cp, i) => {
@@ -41,6 +45,70 @@ export function drawLevel(scene: Phaser.Scene, level: LevelData): LevelView {
   };
   view.setCheckpointReached(-1);
   return view;
+}
+
+/** One white streak drifting with the water. */
+interface Streak {
+  img: Phaser.GameObjects.Image;
+  zone: number;
+  age: number;
+  life: number;
+}
+
+/** Water units per streak: lower = more streaks. */
+const STREAK_AREA = 20000;
+
+/**
+ * Currents are shown as short white streaks that drift with the water and fade in and out.
+ * Returns the per-frame update.
+ */
+function drawCurrents(scene: Phaser.Scene, level: LevelData): (dt: number) => void {
+  const zones = level.currents ?? [];
+  if (!zones.length) return () => {};
+  if (!scene.textures.exists('streak')) {
+    const g = scene.make.graphics({}, false);
+    g.fillStyle(0xffffff, 1);
+    // Thin tail, round head: points the way the water flows (+x, rotated per current).
+    g.fillTriangle(0, 3, 42, 0.5, 42, 5.5);
+    g.fillCircle(42, 3, 3);
+    g.generateTexture('streak', 46, 6);
+    g.destroy();
+  }
+  const place = (s: Streak) => {
+    const z = zones[s.zone]!;
+    const lo = Math.min(z.y0, z.y1);
+    const hi = Math.max(z.y0, z.y1);
+    const y = lo + Math.random() * (hi - lo);
+    const left = Math.max(bankXAt(level.leftBank, y) + 20, z.xMin ?? -Infinity);
+    const right = Math.min(bankXAt(level.rightBank, y) - 20, z.xMax ?? Infinity);
+    s.img.setPosition(left + Math.random() * Math.max(0, right - left), y);
+    s.img.setRotation(Math.atan2(z.vy, z.vx));
+    s.age = 0;
+    s.life = 1.2 + Math.random() * 1.6;
+  };
+  const streaks: Streak[] = [];
+  zones.forEach((z, zone) => {
+    const midY = (z.y0 + z.y1) / 2;
+    const width = Math.min(bankXAt(level.rightBank, midY), z.xMax ?? Infinity) - Math.max(bankXAt(level.leftBank, midY), z.xMin ?? -Infinity);
+    const count = Math.round((Math.abs(z.y0 - z.y1) * Math.max(100, width)) / STREAK_AREA);
+    for (let i = 0; i < count; i++) {
+      const s: Streak = { img: scene.add.image(0, 0, 'streak').setDepth(0.5).setAlpha(0), zone, age: 0, life: 1 };
+      place(s);
+      s.age = Math.random() * s.life;
+      streaks.push(s);
+    }
+  });
+  return (dt) => {
+    for (const s of streaks) {
+      s.age += dt;
+      if (s.age >= s.life) place(s);
+      const w = currentAt(zones, s.img.x, s.img.y);
+      s.img.x += w.x * dt;
+      s.img.y += w.y * dt;
+      const speed = Math.hypot(w.x, w.y);
+      s.img.setAlpha(Math.sin((Math.PI * s.age) / s.life) * Math.min(0.85, speed / 90));
+    }
+  };
 }
 
 function drawLand(scene: Phaser.Scene, level: LevelData) {

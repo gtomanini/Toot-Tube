@@ -10,7 +10,7 @@ a phone (landscape works best). The server runs on Render's free plan, so if nob
 a while the first connection can take up to a minute.
 
 > Status: **Stage 4 (art and sound)**. Up to 4 players race any of the
-> [6 levels](#levels) together through a room code, each with the cat or dog they picked. Every sound is
+> [11 levels](#levels) together through a room code, each with the cat or dog they picked. Every sound is
 > synthesized in the browser. Solo (offline) play is still available. See [PLAN.md](PLAN.md).
 
 ## How to play
@@ -29,11 +29,16 @@ To play alone, pick a level in the menu and click **Play solo**.
 | # | Level | What makes it tricky |
 |---|---|---|
 | 1 | Lazy River | A calm warm-up with a few rocks, thorns and branches |
-| 2 | Pebble Run | A slalom through lots of rocks: bumpy but rarely dangerous |
-| 3 | Bramble Bends | A snaking river with thorny branches at every bend |
+| 2 | Pebble Run | A slalom through lots of rocks, with rapids that carry you up through them |
+| 3 | Bramble Bends | A snaking river with thorny branches at every bend; at some bends the current pushes you toward them |
 | 4 | Thorn Lagoon | The river opens into a wide lake full of floating thorn balls |
-| 5 | The Narrows | A tight zig-zag canyon where the tube barely fits |
-| 6 | Gassy Gauntlet | The long finale, with four checkpoints and everything at once |
+| 5 | The Narrows | A tight zig-zag canyon where the tube barely fits, flowing against you |
+| 6 | Gassy Gauntlet | Four checkpoints and everything at once |
+| 7 | Pinball Pond | A wide pond of big round rocks to bounce between (wild on Chaos) |
+| 8 | Beaver Dams | Thorny branches from alternating banks: weave left and right while side currents push you toward them |
+| 9 | Boulder Maze | Walls of rocks across the river, each with one gap to find |
+| 10 | Fork in the River | An island splits the river: a wide thorny channel that flows your way, or a narrow clean one that flows against you |
+| 11 | The Long Toot | The marathon: dams, a boulder maze, a canyon against the current and a drifting thorn lake, five checkpoints |
 
 Every level is checked by `npm run check:levels`: a free path must exist from the start to
 the finish, and an autopilot must be able to finish it on every difficulty.
@@ -48,7 +53,7 @@ the finish, and an autopilot must be able to finish it on every difficulty.
 | **Nora** | Calico cat: white with orange and black patches |
 | **Bruno** | Brown tabby cat whose back legs are paralyzed; he gets around in a little wheelchair. **Special power:** see below |
 | **Foguete** | Brown miniature pinscher (small, with a higher-pitched toot) |
-| **Jojo** | White dog with black markings |
+| **Jojo** | White cat with black markings |
 | Biscuit | Golden dog |
 | Patches | White dog with brown spots |
 | Mocha | Brown dog |
@@ -103,6 +108,9 @@ Each seat has its own fixed key. You only use the keys of your seats:
   letters are shown next to your animals, and the other players' names next to theirs.
 - Two opposite animals farting together cancel out. Two neighbors send the tube diagonally.
 - Grazing rocks and banks makes the tube spin.
+- **Currents:** on some levels the water flows, shown by white streaks drifting the way it
+  goes. A current carries the tube along: it can help you, hold you back or push you sideways
+  into trouble. Currents are weaker on Easy and stronger on Chaos.
 - **Thorn balls** and **thorny branches** pop the tube. It respawns at the last checkpoint
   (the flags along the banks turn green when reached), and the timer keeps running.
 - Cross the checkered finish line to win. The timer starts with the first fart, and the best
@@ -235,7 +243,7 @@ Things to know about the free plan:
 packages/
   shared/    Tube physics, race rules (pops, checkpoints, finish), seat rules, network
              protocol, difficulty values, level format. Used by both client and server.
-    levels/  Levels as JSON (river-01.json = Lazy River ... river-06.json = Gassy Gauntlet)
+    levels/  Levels as JSON (river-01.json = Lazy River ... river-11.json = The Long Toot)
     tools/   Level checker (free path + autopilot), run by `npm run check:levels`
   server/    Multiplayer server (Colyseus): rooms with codes, lobby, authoritative physics
   client/    The game in the browser (Phaser 4 + Vite)

@@ -29,9 +29,15 @@ import river03 from '../levels/river-03.json' with { type: 'json' };
 import river04 from '../levels/river-04.json' with { type: 'json' };
 import river05 from '../levels/river-05.json' with { type: 'json' };
 import river06 from '../levels/river-06.json' with { type: 'json' };
+import river07 from '../levels/river-07.json' with { type: 'json' };
+import river08 from '../levels/river-08.json' with { type: 'json' };
+import river09 from '../levels/river-09.json' with { type: 'json' };
+import river10 from '../levels/river-10.json' with { type: 'json' };
+import river11 from '../levels/river-11.json' with { type: 'json' };
 
 /** Every level, in play order (roughly easiest first). */
-export const LEVELS: readonly LevelData[] = [river01, river02, river03, river04, river05, river06];
+export const LEVELS: readonly LevelData[] = [river01, river02, river03, river04, river05, river06,
+  river07, river08, river09, river10, river11];
 
 /** The level with this id, or the first one. */
 export function levelById(id: string): LevelData {

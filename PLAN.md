@@ -18,7 +18,7 @@ a fan and pushes the tube the opposite way.
 | Action | Hold the button = continuous push while it is held |
 | Fart direction | Straight out of the tube (pushes without spinning). Angled farts only on Hard and Chaos |
 | Gas | Unlimited |
-| River current | None. The tube only moves by farting |
+| River current | None by default: the tube moves by farting. Some levels have current stretches (added later, see "More levels") |
 | Failure | The tube pops and goes back to the last checkpoint |
 | Fewer than 4 players | Seats are split among the humans, no bots (see 1.1) |
 | Art | Simple vector with a dark outline; cats and dogs with selectable coats |
@@ -206,9 +206,9 @@ Each stage ends with something playable and verifiable.
 - **Done when:** you want to show it to your friends.
 - Notes:
   - 11 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
-    Bilu (black), Cotoco (white, no ears), Emily (gray tabby), Nora (calico) and Bruno (brown
-    tabby in a wheelchair, back legs paralyzed); dogs Foguete (brown miniature pinscher), Jojo
-    (white with black markings), Biscuit, Patches, Mocha and Bandit. Dark-furred characters get
+    Bilu (black), Cotoco (white, no ears), Emily (gray tabby), Nora (calico), Bruno (brown
+    tabby in a wheelchair, back legs paralyzed) and Jojo (white with black markings); dogs
+    Foguete (brown miniature pinscher), Biscuit, Patches, Mocha and Bandit. Dark-furred characters get
     colored eyes.
   - Bruno's power (in the shared simulation, `stepRun`): while he farts, a poop drops at
     `POOP_RATE` per second (random, decided by the server online) and pushes the tube by
@@ -251,15 +251,24 @@ Each stage ends with something playable and verifiable.
 - Tested by emulating phone sizes and touch in the browser pane; still to test on real
   devices (iPhone Safari and Android Chrome) once deployed.
 
-### Extra — Five more levels ✅
-- Six levels in all, roughly easiest first: Lazy River, Pebble Run (rock slalom), Bramble
+### Extra — More levels ✅
+- First five, after Lazy River: Pebble Run (rock slalom), Bramble
   Bends (branches at every bend), Thorn Lagoon (a wide lake full of thorn balls), The Narrows
-  (tight zig-zag canyon) and Gassy Gauntlet (long finale, four checkpoints).
+  (tight zig-zag canyon) and Gassy Gauntlet (four checkpoints, everything at once).
+- Then five more: Pinball Pond (big rocks), Beaver Dams (branches from alternating banks),
+  Boulder Maze (rock walls with one gap each), Fork in the River (an island: thorny wide
+  channel or clean narrow one) and The Long Toot (marathon finale, five checkpoints).
 - The host picks the level in the lobby (`setLevel` message, lobby only); solo players pick
   it in the menu (remembered in localStorage). Best times are kept per level and difficulty.
+- Currents (`currents` in the level JSON): stretches of river where the water flows at a given
+  velocity, optionally limited to an x range. Drag acts on the tube's speed relative to the
+  water, so an idle tube drifts with the flow. The strength scales per difficulty
+  (`current`: Easy 0.6, Normal/Hard 1, Chaos 1.2). Drawn as white streaks drifting with the
+  water. Used in Pebble Run, Bramble Bends, The Narrows, Beaver Dams, Fork in the River and
+  The Long Toot.
 - `npm run check:levels` ([tools/](packages/shared/tools)) checks every level: a grid search
   for a free path that keeps clear of hazards, then an autopilot that farts along that path
-  with the real physics and must finish without popping.
+  with the real physics and must finish on every difficulty.
 
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
