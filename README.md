@@ -9,9 +9,9 @@ to coordinate to make it up the river without popping the tube on thorns and bra
 a phone (landscape works best). The server runs on Render's free plan, so if nobody played for
 a while the first connection can take up to a minute.
 
-> Status: **Stage 4 (art and sound)**. Up to 4 players race any of the
-> [11 levels](#levels) together through a room code, each with the cat or dog they picked. Every sound is
-> synthesized in the browser. Solo (offline) play is still available. See [PLAN.md](PLAN.md).
+> **Version 1.0.0.** Up to 4 players race any of the [11 levels](#levels) together through
+> a room code, each with the cat or dog they picked, or alone offline. What is in each version
+> is in the [CHANGELOG](CHANGELOG.md); what comes next is in [PLAN.md](PLAN.md).
 
 ## How to play
 

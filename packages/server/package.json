@@ -1,6 +1,6 @@
 {
   "name": "@toot/server",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@toot/shared": "^0.0.0",
+    "@toot/shared": "^1.0.0",
     "@colyseus/core": "^0.18.30",
     "@colyseus/schema": "^5.0.52",
     "@colyseus/ws-transport": "^0.18.5"

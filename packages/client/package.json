@@ -1,6 +1,6 @@
 {
   "name": "@toot/client",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@toot/shared": "^0.0.0",
+    "@toot/shared": "^1.0.0",
     "@colyseus/sdk": "^0.18.10",
     "phaser": "^4.2.1"
   },
