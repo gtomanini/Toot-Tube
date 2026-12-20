@@ -73,16 +73,43 @@ microphone access. The mic is open (no push-to-talk): press `V` at any time, in 
 during a race, to mute or unmute it. Players who are talking light up in the lobby list and
 next to their animals on the tube, and you can mute any other player just for yourself.
 
-- Voice goes **directly between players** (WebRTC, peer to peer); the game server only relays
-  the small messages that connect them. Each player can see the others' IP addresses, as in
-  any peer-to-peer call.
+- Made for friends who are far apart: voice works across different homes, cities and
+  networks, including mobile data (4G/5G), thanks to a relay server (see below).
 - Browsers only allow the microphone on **localhost or HTTPS**. Over `npm run dev:lan`
   (plain http) voice chat is not available; it works on the live site, which uses HTTPS.
-- A public STUN server finds the direct route on most home networks. On mobile networks and
-  strict networks (offices), the audio goes through a TURN relay instead, when the server has
-  one configured ([docs/DEPLOY.md](docs/DEPLOY.md#voice-chat-relay-turn)). TURN credentials
-  are short-lived and only given to players in a room.
 - The browser pane inside some apps blocks the microphone; use a regular browser.
+
+#### How voice connects
+
+Voice uses WebRTC. The audio does not go through the game server; it goes between the
+players' browsers, either directly or through a relay:
+
+```mermaid
+flowchart LR
+  A[Player A] -- "(1) join voice: asks for ICE servers" --> G[Game server]
+  G -- "(2) STUN + TURN list (only to players in the room)" --> A
+  A <-- "(3) connection setup messages, relayed" --> G
+  G <--> B[Player B]
+  A <== "(4a) audio, direct (most home networks)" ==> B
+  A <-. "(4b) audio through the TURN relay (mobile data, strict networks)" .-> T[Metered TURN relay]
+  T <-.-> B
+```
+
+1. When you click **Join voice chat**, your browser asks the game server which ICE servers
+   to use: a STUN server (finds a direct route) and the TURN relay with its credentials.
+2. The server only answers players who are in a room, so the relay cannot be used by
+   strangers and its credentials never appear in the public web page.
+3. The two browsers exchange their connection details through the game server.
+4. They connect **directly** when they can (most home networks). When a network blocks that,
+   as mobile carriers and offices often do, the audio goes through the **TURN relay** instead.
+
+On the live game the relay is [Metered](https://www.metered.ca/). If the game server has no
+relay configured, or the relay does not answer, voice still works with STUN only, just not on
+the networks that block direct connections. How to set up a relay:
+[docs/DEPLOY.md](docs/DEPLOY.md#voice-chat-relay-turn).
+
+Privacy: with a direct connection, each player can see the others' IP addresses, as in any
+peer-to-peer call. Through the relay, the other players see the relay's address instead.
 
 Your first seat shows the animal you picked. If you control more than one seat, the extra ones
 get animals nobody picked, so a solo player is not four identical cats.
@@ -202,8 +229,16 @@ Client setting (read by Vite at build/dev time):
 
 ## Deploying
 
-The game is deployed on Render's free plan with the [render.yaml](render.yaml) Blueprint:
-every push to `main` redeploys it. The steps, and what to know about the free plan, are in
+The live game runs on free plans:
+
+| Part | Where |
+|---|---|
+| Game page (static, HTTPS) | Render static site: `toot-tube.onrender.com` |
+| Game server (rooms, physics, voice setup) | Render web service: `toot-tube-server.onrender.com` |
+| Voice relay (TURN) | Metered, configured on the game server with `METERED_DOMAIN` and `METERED_API_KEY` |
+
+Render uses the [render.yaml](render.yaml) Blueprint, and every push to `main` redeploys it.
+The steps, the relay setup and what to know about the free plans are in
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Scripts
@@ -245,6 +280,9 @@ render.yaml  Render Blueprint (server + static site)
   20 Hz; clients only send "hold/release" and draw the tube ~100 ms in the past, blending
   between server states
 - Small custom physics: one disc against rocks and banks, fixed 60 Hz step
+- **WebRTC** voice chat between the players (a full mesh: with 4 players, 6 connections), with
+  a TURN relay ([Metered](https://www.metered.ca/)) for networks that block direct connections;
+  the game server relays the setup messages and hands out the relay credentials
 
 ## Roadmap
 
