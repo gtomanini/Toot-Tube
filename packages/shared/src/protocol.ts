@@ -41,6 +41,8 @@ export interface ClientMessages {
   voiceMute: { muted: boolean };
   /** WebRTC signaling for another player, relayed by the server as-is. */
   signal: { to: string; data: unknown };
+  /** Voice chat: ask the server for the ICE servers (STUN/TURN) to use. */
+  getIce: Record<string, never>;
   /** Host only. */
   setDifficulty: { difficulty: Difficulty };
   /** Host only, in the lobby: pick the level (an id from LEVELS). */
@@ -63,6 +65,18 @@ export interface SignalMessage {
   from: string;
   data: unknown;
 }
+/** Server → client: the ICE servers (STUN, and TURN with short-lived credentials) for voice. */
+export const ICE = 'ice';
+/** Same shape as the browser's RTCIceServer (the server has no DOM types). */
+export interface IceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+export interface IceMessage {
+  iceServers: IceServer[];
+}
+
 /** Largest signaling payload the server relays (SDP offers are a few KB). */
 export const MAX_SIGNAL_BYTES = 16_000;
 

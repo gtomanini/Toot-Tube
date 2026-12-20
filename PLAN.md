@@ -234,9 +234,13 @@ Each stage ends with something playable and verifiable.
   offer can be bigger than 4 KB, and going over the limit disconnects the player.
 - Talking players light up in the lobby and on the tube (audio level from an AnalyserNode).
   Each player can mute others locally.
-- Needs HTTPS or localhost for the microphone. Uses Google's public STUN by default;
-  `VITE_ICE_SERVERS` overrides it. **Stage 6 must add HTTPS and a TURN server** (coturn or a
-  hosted service) for players behind strict NATs.
+- Needs HTTPS or localhost for the microphone (the live site has HTTPS).
+- TURN relay for strict networks (mobile carriers, offices): the server hands out ICE servers
+  with the `getIce` → `ice` messages, only to players in a room, so TURN secrets never reach
+  the public page ([ice.ts](packages/server/src/ice.ts)). Metered via `METERED_DOMAIN` +
+  `METERED_API_KEY` (used by the live game), Cloudflare Realtime TURN via `TURN_KEY_ID` +
+  `TURN_KEY_API_TOKEN` (24 h credentials), or any provider via `ICE_SERVERS`. Fetched lists
+  are reused for 6 h; if the provider fails, voice falls back to STUN. Setup in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Extra — Touch controls ✅
 - Phones and tablets get on-screen buttons, one per seat the player controls, built from
@@ -280,7 +284,7 @@ Each stage ends with something playable and verifiable.
   service for the server, free static site for the client). See [docs/DEPLOY.md](docs/DEPLOY.md) for the steps.
 - The client is static: it can be served by the local Apache or any static host.
 - The server goes to Fly.io, Render or a VPS, over `wss://`.
-- HTTPS for the client (needed for the voice chat microphone) and a TURN server for voice.
+- ✅ HTTPS for the client (Render) and TURN support for voice (needs a TURN key in the server's environment).
 - Map the host's port variable to `GAME_SERVER_PORT`.
 - **Done when:** friends play through a link, from different homes.
 

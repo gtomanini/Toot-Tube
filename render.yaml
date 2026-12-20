@@ -17,6 +17,12 @@ services:
         value: production
       - key: NODE_VERSION
         value: "26"
+      # Voice chat TURN relay (Metered). Set the values in the dashboard, never in this file.
+      # Without them voice chat uses STUN only. See docs/DEPLOY.md.
+      - key: METERED_DOMAIN
+        sync: false
+      - key: METERED_API_KEY
+        sync: false
 
   # The game in the browser (static files, HTTPS on Render's CDN).
   - type: web

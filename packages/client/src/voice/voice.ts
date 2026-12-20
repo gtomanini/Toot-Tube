@@ -1,4 +1,4 @@
-import { SIGNAL, type RoomStateView, type SignalMessage } from '@toot/shared';
+import { ICE, SIGNAL, type IceMessage, type RoomStateView, type SignalMessage } from '@toot/shared';
 import type { GameRoom } from '../net.ts';
 
 /**
@@ -20,17 +20,21 @@ interface Peer {
   pendingIce: RTCIceCandidateInit[];
 }
 
-/** STUN finds a public route through most home routers. Stage 6 can add a TURN server here. */
-function iceServers(): RTCIceServer[] {
+/** Used when the game server does not answer in time. STUN works on most home networks. */
+const DEFAULT_ICE: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+/** How long to wait for the game server's ICE servers before falling back to STUN only. */
+const ICE_TIMEOUT_MS = 5000;
+
+/** A fixed list baked in at build time (VITE_ICE_SERVERS), mainly for testing. */
+function buildTimeIce(): RTCIceServer[] | null {
   const custom = import.meta.env.VITE_ICE_SERVERS as string | undefined;
-  if (custom) {
-    try {
-      return JSON.parse(custom) as RTCIceServer[];
-    } catch {
-      console.warn('VITE_ICE_SERVERS is not valid JSON; using the default STUN server.');
-    }
+  if (!custom) return null;
+  try {
+    return JSON.parse(custom) as RTCIceServer[];
+  } catch {
+    console.warn('VITE_ICE_SERVERS is not valid JSON; asking the game server instead.');
+    return null;
   }
-  return [{ urls: 'stun:stun.l.google.com:19302' }];
 }
 
 /** Microphone level (RMS) above which someone counts as speaking. */
@@ -49,6 +53,10 @@ export class VoiceChat {
   private unsubscribe: () => void;
   private joining = false;
   private micMuted = false;
+  /** STUN/TURN servers for the peer connections, fetched when joining voice. */
+  private ice: RTCIceServer[] = DEFAULT_ICE;
+  private iceWaiter: ((servers: RTCIceServer[]) => void) | null = null;
+  private unsubscribeIce: () => void;
 
   joined = false;
   error = '';
@@ -56,6 +64,28 @@ export class VoiceChat {
   constructor(private room: GameRoom, private onChange: () => void) {
     this.unsubscribe = this.room.onMessage(SIGNAL, (m: SignalMessage) => {
       void this.onSignal(m.from, m.data as Signal);
+    });
+    this.unsubscribeIce = this.room.onMessage(ICE, (m: IceMessage) => {
+      if (Array.isArray(m?.iceServers) && m.iceServers.length) this.iceWaiter?.(m.iceServers as RTCIceServer[]);
+    });
+  }
+
+  /**
+   * TURN credentials come from the game server (only players in a room get them), so they never
+   * sit in the public page. Without an answer in time, voice still works over STUN.
+   */
+  private requestIce(): Promise<RTCIceServer[]> {
+    const fixed = buildTimeIce();
+    if (fixed) return Promise.resolve(fixed);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => done(DEFAULT_ICE), ICE_TIMEOUT_MS);
+      const done = (servers: RTCIceServer[]) => {
+        clearTimeout(timer);
+        this.iceWaiter = null;
+        resolve(servers);
+      };
+      this.iceWaiter = done;
+      this.room.send('getIce', {});
     });
   }
 
@@ -75,11 +105,13 @@ export class VoiceChat {
   async join() {
     if (this.joined || this.joining) return;
     this.joining = true;
+    const ice = this.requestIce();
     try {
       this.local = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       });
+      this.ice = await ice;
     } catch (err) {
       console.warn(err);
       this.error = err instanceof DOMException && err.name === 'NotAllowedError'
@@ -173,6 +205,8 @@ export class VoiceChat {
   destroy() {
     this.leave(false);
     this.unsubscribe();
+    this.unsubscribeIce();
+    this.iceWaiter = null;
     void this.ctx?.close();
     this.ctx = null;
   }
@@ -182,7 +216,7 @@ export class VoiceChat {
   }
 
   private createPeer(id: string): Peer {
-    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    const pc = new RTCPeerConnection({ iceServers: this.ice });
     const audio = new Audio();
     audio.autoplay = true;
     audio.muted = this.mutedPeers.has(id);
@@ -199,7 +233,7 @@ export class VoiceChat {
       if (e.candidate) this.send(id, { type: 'ice', candidate: e.candidate.toJSON() });
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') console.warn(`Voice connection to ${id} failed (a TURN server may be needed).`);
+      if (pc.connectionState === 'failed') console.warn(`Voice connection to ${id} failed (the network may need a TURN server).`);
       this.onChange();
     };
     this.peers.set(id, peer);

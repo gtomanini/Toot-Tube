@@ -2,6 +2,7 @@ import { Room, type Client } from '@colyseus/core';
 import {
   DIFFICULTIES,
   FIXED_STEP,
+  ICE,
   LEVELS,
   levelById,
   LOOK_COUNT,
@@ -21,12 +22,17 @@ import {
   seatLookIndices,
   stepRun,
   type Difficulty,
+  type IceMessage,
   type JoinOptions,
   type LevelWorld,
   type RaceEventMessage,
   type RunState,
 } from '@toot/shared';
 import { Player, Raft, RaftState, Seat, type RaftStateType } from './schema.ts';
+import { iceProvider } from './ice.ts';
+
+/** A player may ask for the ICE servers at most this often. */
+const ICE_REQUEST_GAP_MS = 5000;
 
 const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 
@@ -40,6 +46,8 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
   private run: RunState | null = null;
   /** Time of the last broadcast impact, to avoid flooding clients while scraping a bank. */
   private lastImpactMs = 0;
+  /** When each player last asked for the ICE servers. */
+  private iceRequests = new Map<string, number>();
 
   override messages = {
     hold: (client: Client, msg: unknown) => {
@@ -67,6 +75,15 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
     voiceMute: (client: Client, msg: unknown) => {
       const player = this.state.players.get(client.sessionId);
       if (player) player.micMuted = (msg as { muted?: unknown } | null)?.muted === true;
+    },
+    // Voice chat: TURN credentials go only to players in a room, never into the public page.
+    getIce: (client: Client) => {
+      const now = Date.now();
+      if (now - (this.iceRequests.get(client.sessionId) ?? -Infinity) < ICE_REQUEST_GAP_MS) return;
+      this.iceRequests.set(client.sessionId, now);
+      void iceProvider.get().then((iceServers) => {
+        if (this.clients.some((c) => c.sessionId === client.sessionId)) client.send(ICE, { iceServers } satisfies IceMessage);
+      });
     },
     // WebRTC signaling (offers, answers, ICE candidates) between two players of this room.
     signal: (client: Client, msg: unknown) => {
@@ -130,6 +147,7 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
     const id = client.sessionId;
     const name = this.state.players.get(id)?.name ?? id;
     this.state.players.delete(id);
+    this.iceRequests.delete(id);
     this.joinOrder = this.joinOrder.filter((p) => p !== id);
     if (this.state.hostId === id) this.state.hostId = this.joinOrder[0] ?? '';
 

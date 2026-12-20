@@ -78,9 +78,10 @@ next to their animals on the tube, and you can mute any other player just for yo
   any peer-to-peer call.
 - Browsers only allow the microphone on **localhost or HTTPS**. Over `npm run dev:lan`
   (plain http) voice chat is not available; it works on the live site, which uses HTTPS.
-- A public STUN server (Google's) is used to get through home routers. Some networks
-  (mobile carriers, offices) also need a TURN relay server, which is not set up yet. You can
-  set your own with `VITE_ICE_SERVERS` (see below).
+- A public STUN server finds the direct route on most home networks. On mobile networks and
+  strict networks (offices), the audio goes through a TURN relay instead, when the server has
+  one configured ([docs/DEPLOY.md](docs/DEPLOY.md#voice-chat-relay-turn)). TURN credentials
+  are short-lived and only given to players in a room.
 - The browser pane inside some apps blocks the microphone; use a regular browser.
 
 Your first seat shows the animal you picked. If you control more than one seat, the extra ones
@@ -188,13 +189,16 @@ firewall must allow that port. To play over the internet, use the
 | `GAME_SERVER_PORT` | `2567` | Port of the game server |
 | `NODE_ENV` | — | With `production`, the server listens on the host's `PORT` (Render sets it) |
 | `COLYSEUS_LATENCY` | — | Simulated round-trip latency in ms, for testing (e.g. `150`) |
+| `METERED_DOMAIN`, `METERED_API_KEY` | — | Metered TURN for the voice chat relay ([docs/DEPLOY.md](docs/DEPLOY.md#voice-chat-relay-turn)) |
+| `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | — | Cloudflare Realtime TURN instead of Metered |
+| `ICE_SERVERS` | Google STUN | JSON list of ICE servers for voice, if you use another TURN provider |
 
 Client setting (read by Vite at build/dev time):
 
 | Environment variable | Default | What it does |
 |---|---|---|
 | `VITE_SERVER_URL` | same host, port 2567 | Address of the game server, e.g. `wss://toot-tube-server.onrender.com` |
-| `VITE_ICE_SERVERS` | Google STUN | JSON list of WebRTC ICE servers for voice chat, e.g. `[{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}]` |
+| `VITE_ICE_SERVERS` | — | For testing only: a fixed JSON list of ICE servers baked into the page, instead of asking the game server. Anything here is public |
 
 ## Deploying
 
