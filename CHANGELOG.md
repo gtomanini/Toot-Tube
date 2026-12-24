@@ -7,9 +7,15 @@ All notable changes to Toot Tube are listed here. Versions follow
 
 ### Added
 
+- Julia, a caramel dog.
 - The whole game in Brazilian Portuguese as well as English. It starts in the browser's
   language, and a switch in the menu and the lobby changes it.
 - Voice chat relay (TURN) through the game server, for mobile and strict networks.
+
+### Removed
+
+- Biscuit, Patches, Mocha and Bandit. There are now 8 characters: Bilu, Cotoco, Emily, Nora,
+  Bruno and Jojo (cats); Foguete and Julia (dogs).
 
 ### Fixed
 

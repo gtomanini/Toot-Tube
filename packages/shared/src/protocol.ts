@@ -84,7 +84,7 @@ export const MAX_SIGNAL_BYTES = 16_000;
 export const MIN_BROADCAST_IMPACT = 120;
 
 /** Number of characters (animal looks). The visuals live in the client. */
-export const LOOK_COUNT = 11;
+export const LOOK_COUNT = 8;
 
 export interface JoinOptions {
   name?: string;

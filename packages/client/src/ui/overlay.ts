@@ -11,7 +11,6 @@ import {
   ROOM_CODE_LENGTH,
   SEAT_KEYS,
   normalizeRoomCode,
-  sanitizeLook,
   type Difficulty,
   type RoomStateView,
 } from '@toot/shared';
@@ -101,10 +100,13 @@ function saveName(name: string) {
   }
 }
 
-/** The look this player picked last time (also used for solo races). */
+/**
+ * The look this player picked last time (also used for solo races).
+ * Saved by name, so that adding or removing characters does not change it.
+ */
 export function loadLook(): number {
   try {
-    return sanitizeLook(Number(window.localStorage.getItem(LOOK_KEY) ?? 0));
+    return Math.max(0, LOOKS.findIndex((l) => l.name === window.localStorage.getItem(LOOK_KEY)));
   } catch {
     return 0;
   }
@@ -112,7 +114,7 @@ export function loadLook(): number {
 
 function saveLook(look: number) {
   try {
-    window.localStorage.setItem(LOOK_KEY, String(look));
+    window.localStorage.setItem(LOOK_KEY, LOOKS[look]?.name ?? '');
   } catch {
     // Storage blocked: the look is just not remembered.
   }

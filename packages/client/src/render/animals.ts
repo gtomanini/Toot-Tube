@@ -47,18 +47,18 @@ export interface AnimalLook {
   brows?: boolean;
 }
 
-/** The 11 characters players can pick from (index = PlayerView.look). */
+/**
+ * The 8 characters players can pick from (index = PlayerView.look). The first ones fill the
+ * extra seats when there are fewer than 4 players, so cats and dogs are mixed.
+ */
 export const LOOKS: AnimalLook[] = [
   { name: 'Bilu', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
-  { name: 'Biscuit', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
+  { name: 'Julia', kind: 'dog', fur: 0xd08a45, acc: 0xa8642d, muzzle: 0x7a4f35 },
   { name: 'Cotoco', kind: 'cat', fur: 0xf4f1ea, acc: 0xd8d2c4, noEars: true },
-  { name: 'Patches', kind: 'dog', fur: 0xf4efe6, acc: 0x8a5a3b, patch: true },
-  { name: 'Emily', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
-  { name: 'Mocha', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
-  { name: 'Nora', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
-  { name: 'Bandit', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
-  { name: 'Bruno', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
   { name: 'Foguete', kind: 'dog', fur: 0xa3653d, acc: 0x6f3f24, muzzle: 0xbb835a, pointyEars: true, slim: true },
+  { name: 'Emily', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
+  { name: 'Nora', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
+  { name: 'Bruno', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
   { name: 'Jojo', kind: 'cat', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
 ];
 

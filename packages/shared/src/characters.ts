@@ -5,7 +5,7 @@ import { LOOK_COUNT } from './protocol.ts';
  * (packages/client/src/render/animals.ts, LOOKS) and must keep this order.
  */
 export const CHARACTER = {
-  BRUNO: 8,
+  BRUNO: 6,
 } as const;
 
 /**

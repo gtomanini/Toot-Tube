@@ -128,16 +128,13 @@ const en = {
   /** What each animal looks like, by name (read by screen readers). */
   animals: {
     Bilu: 'black cat',
-    Biscuit: 'golden dog',
     Cotoco: 'white cat with no ears',
-    Patches: 'spotted dog',
     Emily: 'tabby cat',
-    Mocha: 'brown dog',
     Nora: 'calico cat (white, orange and black)',
-    Bandit: 'gray and white dog',
     Bruno: 'brown tabby cat on wheels (his back legs are paralyzed)',
     Foguete: 'brown miniature pinscher',
     Jojo: 'white cat with black markings',
+    Julia: 'caramel dog',
   } as Record<string, string>,
 };
 
@@ -254,16 +251,13 @@ const pt: Texts = {
 
   animals: {
     Bilu: 'gato preto',
-    Biscuit: 'cachorro dourado',
     Cotoco: 'gato branco sem orelhas',
-    Patches: 'cachorro malhado',
     Emily: 'gato malhado',
-    Mocha: 'cachorro marrom',
     Nora: 'gato tricolor (branco, laranja e preto)',
-    Bandit: 'cachorro cinza e branco',
     Bruno: 'gato malhado marrom em cadeira de rodas (as patas de trás são paralisadas)',
     Foguete: 'pinscher miniatura marrom',
     Jojo: 'gato branco com manchas pretas',
+    Julia: 'cachorro caramelo',
   },
 };
 
