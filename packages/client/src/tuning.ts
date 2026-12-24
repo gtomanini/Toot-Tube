@@ -1,21 +1,21 @@
 import type { PhysicsConfig } from '@toot/shared';
+import { t } from './i18n.ts';
 
 interface SliderDef {
   key: keyof PhysicsConfig;
-  label: string;
   min: number;
   max: number;
   step: number;
 }
 
 const SLIDERS: SliderDef[] = [
-  { key: 'thrust', label: 'Fart thrust', min: 100, max: 1500, step: 10 },
-  { key: 'linearDrag', label: 'Water drag', min: 0, max: 4, step: 0.05 },
-  { key: 'angularDrag', label: 'Spin drag', min: 0, max: 5, step: 0.05 },
-  { key: 'restitution', label: 'Bounce', min: 0, max: 1, step: 0.05 },
-  { key: 'friction', label: 'Friction (spin on hit)', min: 0, max: 1, step: 0.05 },
-  { key: 'fartAngleDeg', label: 'Fart angle (°)', min: 0, max: 45, step: 1 },
-  { key: 'current', label: 'Current strength', min: 0, max: 2, step: 0.05 },
+  { key: 'thrust', min: 100, max: 1500, step: 10 },
+  { key: 'linearDrag', min: 0, max: 4, step: 0.05 },
+  { key: 'angularDrag', min: 0, max: 5, step: 0.05 },
+  { key: 'restitution', min: 0, max: 1, step: 0.05 },
+  { key: 'friction', min: 0, max: 1, step: 0.05 },
+  { key: 'fartAngleDeg', min: 0, max: 45, step: 1 },
+  { key: 'current', min: 0, max: 2, step: 0.05 },
 ];
 
 /** HTML panel to tune the physics live. Toggled with the T key. */
@@ -27,11 +27,11 @@ export class TuningPanel {
   constructor(private getCfg: () => PhysicsConfig) {
     this.root = document.createElement('div');
     this.root.id = 'tuning';
-    this.root.innerHTML = '<h3>Physics tuning</h3>';
+    this.root.innerHTML = `<h3>${t().tuningTitle}</h3>`;
     for (const s of SLIDERS) {
       const row = document.createElement('label');
       const name = document.createElement('span');
-      name.textContent = s.label;
+      name.textContent = t().sliders[s.key];
       const out = document.createElement('span');
       out.className = 'val';
       const input = document.createElement('input');

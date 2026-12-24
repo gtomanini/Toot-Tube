@@ -10,6 +10,7 @@ import {
   type RunEvent,
   type RunPhase,
 } from '@toot/shared';
+import { playerName, t } from '../i18n.ts';
 import type { GameRoom } from '../net.ts';
 import type { KeyHint } from '../ui/hud.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
@@ -130,7 +131,7 @@ export class OnlineDriver implements RaceDriver {
     const speaking = !!s?.owner && !!this.voice?.isSpeaking(s.owner);
     if (mine) return { mine, holding: !!this.localHeld[index], label: SEAT_KEYS[index] ?? '', speaking };
     const name = s?.owner ? this.state.players.get(s.owner)?.name ?? '' : '';
-    return { mine, holding: !!s?.holding, label: name.slice(0, 10), speaking };
+    return { mine, holding: !!s?.holding, label: playerName(name).slice(0, 10), speaking };
   }
 
   looks(): AnimalLook[] {
@@ -145,14 +146,14 @@ export class OnlineDriver implements RaceDriver {
   hudInfo() {
     const keys = [0, 1, 2, 3].filter((i) => this.isMine(i)).map((i) => SEAT_KEYS[i]!);
     const hints: KeyHint[] = this.isHost
-      ? [{ key: 'R', label: 'Restart' }, { key: 'L', label: 'Lobby' }, { key: 'Esc', label: 'Leave' }]
-      : [{ key: 'Esc', label: 'Leave' }];
-    if (this.voice?.joined) hints.push({ key: 'V', label: this.voice.isMicMuted ? 'Mic muted' : 'Mic on', off: this.voice.isMicMuted });
+      ? [{ key: 'R', label: t().restart }, { key: 'L', label: t().lobby }, { key: 'Esc', label: t().leave }]
+      : [{ key: 'Esc', label: t().leave }];
+    if (this.voice?.joined) hints.push({ key: 'V', label: this.voice.isMicMuted ? t().micOff : t().micOn, off: this.voice.isMicMuted });
     return { room: this.room.roomId, players: this.state.players.size, keys, hints };
   }
 
   victoryHint() {
-    return this.isHost ? 'R to race again · L back to the lobby' : 'Waiting for the host...';
+    return this.isHost ? t().hostAgain : t().waitingHost;
   }
 
   canRestart() { return this.isHost; }

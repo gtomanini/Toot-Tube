@@ -1,8 +1,8 @@
 import { LOOKS } from '../render/animals.ts';
 import { lookPreview } from '../render/looks.ts';
 import { SERVER_MAY_BE_ASLEEP } from '../net.ts';
+import { LANGUAGES, language, languageName, levelBlurb, levelName, playerName, setLanguage, t } from '../i18n.ts';
 import {
-  DIFFICULTY_LABELS,
   GAME_NAME,
   LEVELS,
   LOOK_COUNT,
@@ -20,26 +20,14 @@ const NAME_KEY = 'toot-tube:name';
 const LOOK_KEY = 'toot-tube:look';
 const LEVEL_KEY = 'toot-tube:level';
 
-/** One line about each level, shown in the level pickers. */
-const LEVEL_BLURBS: Record<string, string> = {
-  'river-01': 'A calm warm-up',
-  'river-02': 'Bump your way through the rocks',
-  'river-03': 'Thorny branches at every bend',
-  'river-04': 'A wide lake full of thorn balls',
-  'river-05': 'A tight zig-zag canyon',
-  'river-06': 'Everything at once',
-  'river-07': 'Big rocks to bounce between',
-  'river-08': 'Branches from both banks: weave through',
-  'river-09': 'Walls of rocks: find the gaps',
-  'river-10': 'Pick a side of the island',
-  'river-11': 'The marathon finale',
-};
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'chaos'];
 
 export interface MenuActions {
   create(name: string, look: number): void;
   join(code: string, name: string, look: number): void;
   solo(levelId: string): void;
+  /** The language changed: draw the menu again. */
+  languageChanged(): void;
 }
 
 /** What the lobby shows about the voice chat. */
@@ -61,6 +49,8 @@ export interface LobbyActions {
   setLevel(levelId: string): void;
   start(): void;
   leave(): void;
+  /** The language changed: draw the lobby again. */
+  languageChanged(): void;
 }
 
 /** Level last picked for solo play. */
@@ -86,8 +76,8 @@ function levelPicker(selected: string, enabled: boolean, onPick: (id: string) =>
     const b = el('button', { className: level.id === selected ? 'level selected' : 'level', disabled: !enabled }, [
       el('span', { className: 'level-num', textContent: `${i + 1}` }),
       el('span', { className: 'level-text' }, [
-        el('span', { className: 'level-name', textContent: level.name }),
-        el('span', { className: 'level-blurb', textContent: LEVEL_BLURBS[level.id] ?? '' }),
+        el('span', { className: 'level-name', textContent: levelName(level) }),
+        el('span', { className: 'level-blurb', textContent: levelBlurb(level) }),
       ]),
     ]);
     b.addEventListener('click', () => onPick(level.id));
@@ -137,7 +127,7 @@ function lookPicker(selected: number, onPick: (look: number) => void): HTMLEleme
       lookPreview(i, 40),
       el('span', { className: 'look-name', textContent: look?.name ?? '' }),
     ]);
-    b.setAttribute('aria-label', look ? `${look.name}, ${look.description}` : `Animal ${i + 1}`);
+    b.setAttribute('aria-label', look ? `${look.name}, ${t().animals[look.name] ?? ''}` : '');
     b.addEventListener('click', () => {
       saveLook(i);
       row.querySelectorAll('.look').forEach((n, k) => n.classList.toggle('selected', k === i));
@@ -155,26 +145,46 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 }
 
+/** Small English / Português switch at the top of the menu and the lobby. */
+function languageSwitch(onChange: () => void): HTMLElement {
+  const row = el('div', { className: 'languages' }, LANGUAGES.map((l) => {
+    const b = el('button', { className: l === language() ? 'selected' : '', textContent: languageName(l), lang: l });
+    b.setAttribute('aria-pressed', String(l === language()));
+    b.addEventListener('click', () => {
+      if (l === language()) return;
+      setLanguage(l);
+      onChange();
+    });
+    return b;
+  }));
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', t().languageLabel);
+  return row;
+}
+
 /** HTML screens drawn over the game canvas: main menu and room lobby. */
 export class Overlay {
   private root = el('div', { id: 'overlay' });
   private busy = false;
+  /** Room code typed so far, kept when the menu is drawn again in another language. */
+  private typedCode: string | null = null;
 
   constructor() {
     document.body.append(this.root);
   }
 
   hide() {
+    this.typedCode = null;
     this.root.replaceChildren();
     this.root.classList.remove('open');
   }
 
   showMenu(actions: MenuActions, error = '') {
     this.busy = false;
-    const name = el('input', { type: 'text', maxLength: MAX_NAME_LENGTH, placeholder: 'Your name', value: loadName() });
-    const urlCode = normalizeRoomCode(new URLSearchParams(location.search).get('room') ?? '');
-    const code = el('input', { type: 'text', maxLength: ROOM_CODE_LENGTH, placeholder: 'CODE', value: urlCode, className: 'code-input' });
-    code.addEventListener('input', () => { code.value = normalizeRoomCode(code.value); });
+    const name = el('input', { type: 'text', maxLength: MAX_NAME_LENGTH, placeholder: t().yourName, value: loadName() });
+    const urlCode = this.typedCode ?? normalizeRoomCode(new URLSearchParams(location.search).get('room') ?? '');
+    const code = el('input', { type: 'text', maxLength: ROOM_CODE_LENGTH, placeholder: t().codePlaceholder, value: urlCode, className: 'code-input' });
+    code.addEventListener('input', () => { this.typedCode = code.value = normalizeRoomCode(code.value); });
     const err = el('p', { className: 'error', textContent: error });
 
     const guard = (fn: () => void) => () => {
@@ -182,44 +192,52 @@ export class Overlay {
       saveName(name.value.trim());
       this.busy = true;
       err.textContent = SERVER_MAY_BE_ASLEEP
-        ? 'Connecting... If nobody played for a while, the server can take up to a minute to wake up.'
-        : 'Connecting...';
+        ? t().connectingAsleep
+        : t().connecting;
       err.classList.add('info');
       fn();
     };
     let look = loadLook();
     const picker = lookPicker(look, (l) => { look = l; });
-    const create = el('button', { className: 'primary', textContent: 'Create room' });
+    const create = el('button', { className: 'primary', textContent: t().createRoom });
     create.addEventListener('click', guard(() => actions.create(name.value.trim(), look)));
-    const join = el('button', { textContent: 'Join' });
+    const join = el('button', { textContent: t().join });
     const doJoin = () => {
       if (normalizeRoomCode(code.value).length !== ROOM_CODE_LENGTH) {
         err.classList.remove('info');
-        err.textContent = `Enter the ${ROOM_CODE_LENGTH}-letter room code.`;
+        err.textContent = t().enterCode(ROOM_CODE_LENGTH);
         return;
       }
       guard(() => actions.join(code.value, name.value.trim(), look))();
     };
     join.addEventListener('click', doJoin);
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
-    const levelSelect = el('select', { className: 'level-select', title: 'Level for solo play' }, LEVELS.map((l, i) =>
-      el('option', { value: l.id, textContent: `${i + 1}. ${l.name}` })));
+    const levelSelect = el('select', { className: 'level-select', title: t().soloLevel }, LEVELS.map((l, i) =>
+      el('option', { value: l.id, textContent: `${i + 1}. ${levelName(l)}` })));
     levelSelect.value = LEVELS.some((l) => l.id === loadLevelId()) ? loadLevelId() : LEVELS[0]!.id;
     levelSelect.addEventListener('change', () => saveLevelId(levelSelect.value));
-    const solo = el('button', { className: 'ghost', textContent: 'Play solo' });
+    const solo = el('button', { className: 'ghost', textContent: t().playSolo });
     solo.addEventListener('click', () => {
       saveName(name.value.trim());
       saveLevelId(levelSelect.value);
       actions.solo(levelSelect.value);
     });
 
+    const languages = languageSwitch(() => {
+      saveName(name.value.trim());
+      actions.languageChanged();
+    });
+    // Changing it draws the menu again, which must not happen while connecting.
+    languages.addEventListener('click', (e) => { if (this.busy) e.stopPropagation(); }, true);
+
     this.render([
+      languages,
       el('h1', { textContent: GAME_NAME }),
-      el('p', { className: 'tagline', textContent: 'Hold to fart. Steer the tube together.' }),
-      el('label', {}, ['Name', name]),
-      el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), picker]),
+      el('p', { className: 'tagline', textContent: t().tagline }),
+      el('label', {}, [t().name, name]),
+      el('div', { className: 'field' }, [el('span', { textContent: t().yourAnimal }), picker]),
       create,
-      el('div', { className: 'divider', textContent: 'or join a friend' }),
+      el('div', { className: 'divider', textContent: t().orJoinFriend }),
       el('div', { className: 'row' }, [code, join]),
       err,
       el('div', { className: 'row solo-row' }, [levelSelect, solo]),
@@ -232,11 +250,11 @@ export class Overlay {
     const players: HTMLElement[] = [];
     state.players.forEach((p, id) => {
       const keys = Array.from(state.seats).map((s, i) => (s.owner === id ? SEAT_KEYS[i] : null)).filter(Boolean).join(' ');
-      const tags = [id === me ? 'you' : '', id === state.hostId ? 'host' : ''].filter(Boolean).join(', ');
-      const voiceTag = !p.voice ? '' : p.micMuted ? 'mic off' : 'voice';
+      const tags = [id === me ? t().you : '', id === state.hostId ? t().host : ''].filter(Boolean).join(', ');
+      const voiceTag = !p.voice ? '' : p.micMuted ? t().micOffTag : t().voiceTag;
       const row = el('li', {}, [
         lookPreview(p.look ?? 0, 28),
-        el('span', { className: 'name', textContent: p.name }),
+        el('span', { className: 'name', textContent: playerName(p.name) }),
         el('span', { className: 'character', textContent: LOOKS[p.look ?? 0]?.name ?? '' }),
         el('span', { className: 'tags', textContent: tags ? `(${tags})` : '' }),
         el('span', { className: p.micMuted ? 'voice-tag off' : 'voice-tag', textContent: voiceTag }),
@@ -246,7 +264,7 @@ export class Overlay {
       // You can silence another player, for you only.
       if (id !== me && p.voice && voice.joined) {
         const muted = voice.isPeerMuted(id);
-        const b = el('button', { className: 'ghost tiny', textContent: muted ? 'Unmute' : 'Mute' });
+        const b = el('button', { className: 'ghost tiny', textContent: muted ? t().unmutePlayer : t().mutePlayer });
         b.addEventListener('click', () => actions.togglePeer(id));
         row.append(b);
       }
@@ -255,53 +273,54 @@ export class Overlay {
 
     const voiceRow: Node[] = [];
     if (!voice.supported) {
-      voiceRow.push(el('p', { className: 'hint', textContent: 'Voice chat needs the game to be opened over HTTPS or on localhost.' }));
+      voiceRow.push(el('p', { className: 'hint', textContent: t().voiceNeedsHttps }));
     } else if (!voice.joined) {
-      const join = el('button', { textContent: 'Join voice chat' });
+      const join = el('button', { textContent: t().joinVoice });
       join.addEventListener('click', () => actions.joinVoice());
       voiceRow.push(join);
     } else {
-      const mic = el('button', { textContent: voice.micMuted ? 'Unmute mic (V)' : 'Mute mic (V)' });
+      const mic = el('button', { textContent: voice.micMuted ? t().unmuteMic : t().muteMic });
       if (voice.micMuted) mic.classList.add('selected');
       mic.addEventListener('click', () => actions.toggleMic());
-      const leaveVoice = el('button', { className: 'ghost', textContent: 'Leave voice' });
+      const leaveVoice = el('button', { className: 'ghost', textContent: t().leaveVoice });
       leaveVoice.addEventListener('click', () => actions.leaveVoice());
       voiceRow.push(el('div', { className: 'row voice-row' }, [mic, leaveVoice]));
     }
     if (voice.error) voiceRow.push(el('p', { className: 'error', textContent: voice.error }));
 
     const difficulty = el('div', { className: 'row segmented' }, DIFFICULTY_ORDER.map((d) => {
-      const b = el('button', { textContent: DIFFICULTY_LABELS[d], disabled: !isHost });
+      const b = el('button', { textContent: t().difficulties[d], disabled: !isHost });
       if (d === state.difficulty) b.classList.add('selected');
       b.addEventListener('click', () => actions.setDifficulty(d));
       return b;
     }));
 
     const link = `${location.origin}${location.pathname}?room=${roomId}`;
-    const copy = el('button', { className: 'ghost small', textContent: 'Copy invite link' });
+    const copy = el('button', { className: 'ghost small', textContent: t().copyInvite });
     copy.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(link).then(() => { copy.textContent = 'Link copied'; }, () => { copy.textContent = link; });
+      void navigator.clipboard?.writeText(link).then(() => { copy.textContent = t().linkCopied; }, () => { copy.textContent = link; });
     });
 
     const start = isHost
-      ? el('button', { className: 'primary', textContent: 'Start race' })
-      : el('p', { className: 'info', textContent: 'Waiting for the host to start...' });
+      ? el('button', { className: 'primary', textContent: t().startRace })
+      : el('p', { className: 'info', textContent: t().waitingStart });
     if (isHost) start.addEventListener('click', () => actions.start());
-    const leave = el('button', { className: 'ghost', textContent: 'Leave room' });
+    const leave = el('button', { className: 'ghost', textContent: t().leaveRoom });
     leave.addEventListener('click', () => actions.leave());
 
     this.render([
+      languageSwitch(() => actions.languageChanged()),
       el('h1', { textContent: GAME_NAME }),
-      el('div', { className: 'room-code' }, [el('span', { textContent: 'Room code' }), el('strong', { textContent: roomId })]),
+      el('div', { className: 'room-code' }, [el('span', { textContent: t().roomCode }), el('strong', { textContent: roomId })]),
       copy,
-      el('h2', { textContent: `Players ${state.players.size}/${MAX_PLAYERS}` }),
+      el('h2', { textContent: `${t().players} ${state.players.size}/${MAX_PLAYERS}` }),
       el('ul', { className: 'players' }, players),
       ...voiceRow,
-      el('div', { className: 'field' }, [el('span', { textContent: 'Your animal' }), lookPicker(state.players.get(me)?.look ?? 0, (l) => actions.setLook(l))]),
-      el('p', { className: 'hint', textContent: 'Each seat has its own key. Hold your keys to fart.' }),
-      el('h2', { textContent: 'Level' }),
+      el('div', { className: 'field' }, [el('span', { textContent: t().yourAnimal }), lookPicker(state.players.get(me)?.look ?? 0, (l) => actions.setLook(l))]),
+      el('p', { className: 'hint', textContent: t().seatHint }),
+      el('h2', { textContent: t().level }),
       levelPicker(state.levelId, isHost, (id) => actions.setLevel(id)),
-      el('h2', { textContent: 'Difficulty' }),
+      el('h2', { textContent: t().difficulty }),
       difficulty,
       start,
       leave,

@@ -21,8 +21,6 @@ export interface Pen {
 export interface AnimalLook {
   /** Character name shown to players. */
   name: string;
-  /** Short description, e.g. "black cat". */
-  description: string;
   kind: 'cat' | 'dog';
   fur: number;
   acc: number;
@@ -51,17 +49,17 @@ export interface AnimalLook {
 
 /** The 11 characters players can pick from (index = PlayerView.look). */
 export const LOOKS: AnimalLook[] = [
-  { name: 'Bilu', description: 'black cat', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
-  { name: 'Biscuit', description: 'golden dog', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
-  { name: 'Cotoco', description: 'white cat with no ears', kind: 'cat', fur: 0xf4f1ea, acc: 0xd8d2c4, noEars: true },
-  { name: 'Patches', description: 'spotted dog', kind: 'dog', fur: 0xf4efe6, acc: 0x8a5a3b, patch: true },
-  { name: 'Emily', description: 'tabby cat', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
-  { name: 'Mocha', description: 'brown dog', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
-  { name: 'Nora', description: 'calico cat (white, orange and black)', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
-  { name: 'Bandit', description: 'gray and white dog', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
-  { name: 'Bruno', description: 'brown tabby cat on wheels (his back legs are paralyzed)', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
-  { name: 'Foguete', description: 'brown miniature pinscher', kind: 'dog', fur: 0xa3653d, acc: 0x6f3f24, muzzle: 0xbb835a, pointyEars: true, slim: true },
-  { name: 'Jojo', description: 'white cat with black markings', kind: 'cat', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
+  { name: 'Bilu', kind: 'cat', fur: 0x2f2f38, acc: 0x2f2f38, eyes: 0xf2d14a, whiskers: 0xc9c9d1 },
+  { name: 'Biscuit', kind: 'dog', fur: 0xe0b46a, acc: 0xb8843e },
+  { name: 'Cotoco', kind: 'cat', fur: 0xf4f1ea, acc: 0xd8d2c4, noEars: true },
+  { name: 'Patches', kind: 'dog', fur: 0xf4efe6, acc: 0x8a5a3b, patch: true },
+  { name: 'Emily', kind: 'cat', fur: 0x9aa3ad, acc: 0x5f6670, stripes: true },
+  { name: 'Mocha', kind: 'dog', fur: 0x6b4a35, acc: 0x3d281b },
+  { name: 'Nora', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
+  { name: 'Bandit', kind: 'dog', fur: 0x8d939c, acc: 0x5d636b, muzzle: 0xf4efe6 },
+  { name: 'Bruno', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
+  { name: 'Foguete', kind: 'dog', fur: 0xa3653d, acc: 0x6f3f24, muzzle: 0xbb835a, pointyEars: true, slim: true },
+  { name: 'Jojo', kind: 'cat', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */

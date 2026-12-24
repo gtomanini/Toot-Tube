@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import {
-  DIFFICULTY_LABELS,
   RAFT_RADIUS,
   SEAT_KEYS,
   fartDirection,
@@ -12,6 +11,7 @@ import {
 } from '@toot/shared';
 import { LOOKS, drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
 import { TouchControls } from '../ui/touch.ts';
+import { levelName, t } from '../i18n.ts';
 import { Hud } from '../ui/hud.ts';
 import { sfx, type FartVoice } from '../audio/sfx.ts';
 import { drawRing } from '../render/ring.ts';
@@ -294,12 +294,12 @@ export class GameScene extends Phaser.Scene {
     }
     touch.setSeats(seats);
     touch.setBar({
-      leaveLabel: this.driver.mode === 'solo' ? 'Menu' : 'Leave',
+      leaveLabel: this.driver.mode === 'solo' ? t().menu : t().leave,
       canRestart: this.driver.canRestart(),
       canLobby: this.driver.canGoToLobby(),
       soundOn: !sfx.isMuted,
       mic: this.driver.micState(),
-      difficulty: this.driver.mode === 'solo' ? DIFFICULTY_LABELS[this.driver.difficulty()] : null,
+      difficulty: this.driver.mode === 'solo' ? t().difficulties[this.driver.difficulty()] : null,
     });
   }
 
@@ -313,7 +313,7 @@ export class GameScene extends Phaser.Scene {
         this.stopVoices();
         sfx.pop();
         this.popBurst(e.x, e.y);
-        this.showBanner('POP!', '#f2a5b4');
+        this.showBanner(t().popBanner, '#f2a5b4');
         this.cameras.main.shake(220, 0.008);
         break;
       case 'respawn': {
@@ -327,7 +327,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'checkpoint':
         sfx.checkpoint();
-        this.showBanner('Checkpoint!', '#8fe3b0');
+        this.showBanner(t().checkpointBanner, '#8fe3b0');
         break;
       case 'finish':
         this.stopVoices();
@@ -406,11 +406,11 @@ export class GameScene extends Phaser.Scene {
     const d = this.driver;
     const best = this.loadBest();
     const info = d.hudInfo();
-    const hints = [...info.hints, { key: 'M', label: sfx.isMuted ? 'Sound off' : 'Sound on', off: sfx.isMuted }];
+    const hints = [...info.hints, { key: 'M', label: sfx.isMuted ? t().soundOff : t().soundOn, off: sfx.isMuted }];
     this.hud.update({
-      levelName: this.level.name,
+      levelName: levelName(this.level),
       difficulty: d.difficulty(),
-      difficultyLabel: DIFFICULTY_LABELS[d.difficulty()],
+      difficultyLabel: t().difficulties[d.difficulty()],
       timeText: formatTime(d.timeMs()),
       checkpoint: d.checkpoint() + 1,
       checkpoints: this.level.checkpoints.length,
@@ -443,7 +443,7 @@ export class GameScene extends Phaser.Scene {
 
   private createVictory() {
     const bg = this.add.rectangle(0, 0, 440, 230, 0x2b2d42, 0.92).setStrokeStyle(4, 0xf4f1ea);
-    const title = this.add.text(0, -70, 'You made it!', {
+    const title = this.add.text(0, -70, t().youMadeIt, {
       fontFamily: TEXT_FONT,
       fontSize: '36px',
       fontStyle: 'bold',
@@ -465,11 +465,11 @@ export class GameScene extends Phaser.Scene {
     const isBest = previous === null || timeMs < previous;
     if (isBest) this.saveBest(timeMs);
     this.victoryText.setText([
-      `Time: ${formatTime(timeMs)}${isBest ? '   New best!' : ''}`,
-      `Pops: ${this.driver.pops()}   Difficulty: ${DIFFICULTY_LABELS[this.driver.difficulty()]}`,
+      `${t().time}: ${formatTime(timeMs)}${isBest ? `   ${t().newBest}` : ''}`,
+      `${t().pops}: ${this.driver.pops()}   ${t().difficulty}: ${t().difficulties[this.driver.difficulty()]}`,
       '',
       this.touch
-        ? this.driver.canRestart() ? 'Tap Restart to race again' : 'Waiting for the host...'
+        ? this.driver.canRestart() ? t().tapRestart : t().waitingHost
         : this.driver.victoryHint(),
     ]);
     this.victory.setVisible(true).setScale(0.8 * this.victoryFit);

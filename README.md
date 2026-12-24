@@ -66,6 +66,15 @@ behind him and gives the tube an **extra push** in the direction of his fart. Th
 on the river for a few seconds and then sink; they do not get in anyone's way. Online, the
 server decides when they drop, so everyone sees the same thing.
 
+### Language
+
+The game is in **English** and **Brazilian Portuguese**. It starts in your browser's language;
+the switch at the top of the menu and the lobby changes it, and your choice is remembered.
+Each player sees the game in their own language, even in the same room.
+
+All texts are in [i18n.ts](packages/client/src/i18n.ts). A text missing from one of the
+languages is a type error, so `npm run typecheck` catches it.
+
 ### Voice chat
 
 Click **Join voice chat** in the lobby to talk with the other players; the browser asks for

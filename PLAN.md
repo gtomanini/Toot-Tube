@@ -22,7 +22,7 @@ a fan and pushes the tube the opposite way.
 | Failure | The tube pops and goes back to the last checkpoint |
 | Fewer than 4 players | Seats are split among the humans, no bots (see 1.1) |
 | Art | Simple vector with a dark outline; cats and dogs with selectable coats |
-| Language | Everything in English (UI, code, docs) |
+| Language | Game in English and Brazilian Portuguese (texts in [i18n.ts](packages/client/src/i18n.ts)); code and docs in English |
 
 ### 1.1 Seat assignment
 

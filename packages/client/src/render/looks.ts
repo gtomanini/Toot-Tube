@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { seatLookIndices } from '@toot/shared';
 import { LOOKS, drawAnimal, type AnimalLook } from './animals.ts';
 import { CanvasPen } from './canvasPen.ts';
@@ -30,6 +31,6 @@ export function lookPreview(index: number, size = 56): HTMLCanvasElement {
     drawAnimal(pen, LOOKS[index] ?? LOOKS[0]!, 0, 0);
   }
   const look = LOOKS[index];
-  canvas.title = look ? `${look.name}, ${look.description}` : '';
+  canvas.title = look ? `${look.name}, ${t().animals[look.name] ?? ''}` : '';
   return canvas;
 }

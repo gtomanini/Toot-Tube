@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CloseCode } from '@colyseus/sdk';
 import { levelById, type RoomStateView } from '@toot/shared';
 import { createRoom, describeJoinError, joinRoom, type GameRoom } from './net.ts';
+import { t } from './i18n.ts';
 import { Overlay, type VoiceView } from './ui/overlay.ts';
 import { SoloDriver } from './race/solo.ts';
 import { OnlineDriver } from './race/online.ts';
@@ -35,7 +36,8 @@ export class App {
     this.showMenu();
   }
 
-  private showMenu(error = '') {
+  /** `error` is a function so that it is translated again if the language changes. */
+  private showMenu(error: () => string = () => '') {
     this.endRace();
     this.lobbySignature = '';
     this.overlay.showMenu({
@@ -45,7 +47,8 @@ export class App {
       },
       create: (name, look) => this.connect(() => createRoom({ name, look })),
       join: (code, name, look) => this.connect(() => joinRoom(code, { name, look })),
-    }, error);
+      languageChanged: () => this.showMenu(error),
+    }, error());
   }
 
   private async connect(open: () => Promise<GameRoom>) {
@@ -53,7 +56,7 @@ export class App {
       this.attachRoom(await open());
     } catch (err) {
       console.error(err);
-      this.showMenu(describeJoinError(err));
+      this.showMenu(() => describeJoinError(err));
     }
   }
 
@@ -66,7 +69,7 @@ export class App {
       this.voice?.destroy();
       this.voice = null;
       this.room = null;
-      this.showMenu(code === CloseCode.CONSENTED ? '' : 'You were disconnected from the room.');
+      this.showMenu(() => (code === CloseCode.CONSENTED ? '' : t().disconnected));
     });
     this.onRoomState();
   }
@@ -77,7 +80,7 @@ export class App {
       supported: VoiceChat.supported,
       joined: v?.joined ?? false,
       micMuted: v?.isMicMuted ?? false,
-      error: v?.error ?? '',
+      error: v?.error ? t()[v.error] : '',
       isPeerMuted: (id) => v?.isPeerMuted(id) ?? false,
     };
   }
@@ -110,6 +113,7 @@ export class App {
         leaveVoice: () => voice?.leave(),
         toggleMic: () => voice?.toggleMic(),
         togglePeer: (id) => voice?.togglePeer(id),
+        languageChanged: () => this.onRoomState(true),
       });
     } else if (!this.racing) {
       this.lobbySignature = '';

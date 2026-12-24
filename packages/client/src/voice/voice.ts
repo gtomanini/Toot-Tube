@@ -59,7 +59,8 @@ export class VoiceChat {
   private unsubscribeIce: () => void;
 
   joined = false;
-  error = '';
+  /** Why the last join failed, as the name of a text in i18n.ts. */
+  error: 'micBlocked' | 'micFailed' | null = null;
 
   constructor(private room: GameRoom, private onChange: () => void) {
     this.unsubscribe = this.room.onMessage(SIGNAL, (m: SignalMessage) => {
@@ -115,15 +116,15 @@ export class VoiceChat {
     } catch (err) {
       console.warn(err);
       this.error = err instanceof DOMException && err.name === 'NotAllowedError'
-        ? 'Microphone access was blocked. Allow it in the browser to use voice chat.'
-        : 'Could not open the microphone.';
+        ? 'micBlocked'
+        : 'micFailed';
       this.joining = false;
       this.onChange();
       return;
     }
     this.joining = false;
     this.joined = true;
-    this.error = '';
+    this.error = null;
     this.micMuted = false;
     this.localAnalyser = this.analyse(this.local);
     this.room.send('voiceJoin', {});

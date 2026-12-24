@@ -3,6 +3,19 @@
 All notable changes to Toot Tube are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The whole game in Brazilian Portuguese as well as English. It starts in the browser's
+  language, and a switch in the menu and the lobby changes it.
+- Voice chat relay (TURN) through the game server, for mobile and strict networks.
+
+### Fixed
+
+- On small screens the top of the lobby (room code, invite link) could not be reached.
+- The physics tuning panel no longer opens behind the level card.
+
 ## [1.0.0] - 2026-12-07
 
 The first release. Play it at [toot-tube.onrender.com](https://toot-tube.onrender.com/).

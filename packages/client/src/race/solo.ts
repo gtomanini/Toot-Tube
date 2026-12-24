@@ -14,6 +14,7 @@ import {
   type RunEvent,
   type RunState,
 } from '@toot/shared';
+import { t } from '../i18n.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
 import { seatLooks } from '../render/looks.ts';
 import { loadLook } from '../ui/overlay.ts';
@@ -77,16 +78,16 @@ export class SoloDriver implements RaceDriver {
     return {
       keys: [...SEAT_KEYS],
       hints: [
-        { key: '1-4', label: 'Difficulty' },
-        { key: 'R', label: 'Restart' },
-        { key: 'T', label: 'Tuning' },
-        { key: 'Esc', label: 'Menu' },
+        { key: '1-4', label: t().difficulty },
+        { key: 'R', label: t().restart },
+        { key: 'T', label: t().tuning },
+        { key: 'Esc', label: t().menu },
       ],
     };
   }
 
   victoryHint() {
-    return 'Press R to play again';
+    return t().soloAgain;
   }
 
   canRestart() { return true; }

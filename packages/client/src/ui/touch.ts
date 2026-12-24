@@ -1,4 +1,5 @@
 import { lookPreview } from '../render/looks.ts';
+import { t } from '../i18n.ts';
 
 /** One button per seat the player controls. */
 export interface TouchSeat {
@@ -52,7 +53,7 @@ export class TouchControls {
     this.topBar.className = 'top-bar';
     const rotate = document.createElement('div');
     rotate.className = 'rotate-hint';
-    rotate.textContent = 'Turn your phone sideways for a better view';
+    rotate.textContent = t().turnPhone;
     this.root.append(this.topBar, this.seatBar, rotate);
     // Long-press menus and text selection would get in the way of holding buttons.
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -84,11 +85,11 @@ export class TouchControls {
     this.barSignature = signature;
     const buttons: HTMLButtonElement[] = [this.barButton(state.leaveLabel, () => this.actions.leave())];
     if (state.difficulty) buttons.push(this.barButton(state.difficulty, () => this.actions.cycleDifficulty()));
-    if (state.canRestart) buttons.push(this.barButton('Restart', () => this.actions.restart()));
-    if (state.canLobby) buttons.push(this.barButton('Lobby', () => this.actions.lobby()));
-    buttons.push(this.barButton(state.soundOn ? 'Sound on' : 'Sound off', () => this.actions.toggleSound(), !state.soundOn));
+    if (state.canRestart) buttons.push(this.barButton(t().restart, () => this.actions.restart()));
+    if (state.canLobby) buttons.push(this.barButton(t().lobby, () => this.actions.lobby()));
+    buttons.push(this.barButton(state.soundOn ? t().soundOn : t().soundOff, () => this.actions.toggleSound(), !state.soundOn));
     if (state.mic !== 'none') {
-      buttons.push(this.barButton(state.mic === 'on' ? 'Mic on' : 'Mic off', () => this.actions.toggleMic(), state.mic === 'muted'));
+      buttons.push(this.barButton(state.mic === 'on' ? t().micOn : t().micOff, () => this.actions.toggleMic(), state.mic === 'muted'));
     }
     this.topBar.replaceChildren(...buttons);
   }
@@ -100,7 +101,7 @@ export class TouchControls {
   private seatButton(seat: TouchSeat): HTMLButtonElement {
     const b = document.createElement('button');
     b.className = 'seat';
-    b.setAttribute('aria-label', `Fart: seat ${seat.key}`);
+    b.setAttribute('aria-label', t().fartSeat(seat.key));
     const key = document.createElement('span');
     key.textContent = seat.key;
     b.append(lookPreview(seat.look, 44), key);

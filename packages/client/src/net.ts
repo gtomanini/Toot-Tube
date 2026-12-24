@@ -1,5 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { ROOM_NAME, SERVER_PORT, normalizeRoomCode, type JoinOptions } from '@toot/shared';
+import { t } from './i18n.ts';
 
 /**
  * Where the game server is. In production it is set at build time with VITE_SERVER_URL
@@ -25,9 +26,9 @@ export function joinRoom(code: string, options: JoinOptions): Promise<GameRoom> 
 /** Turns SDK/matchmaking errors into short, friendly text. */
 export function describeJoinError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/locked/i.test(msg)) return 'That room is already racing. Wait for it to go back to the lobby.';
-  if (/not found|invalid/i.test(msg)) return 'No room with that code.';
-  if (/full|maxClients/i.test(msg)) return 'That room is full (4 players).';
-  if (/fetch|network|ECONNREFUSED|websocket/i.test(msg)) return 'Could not reach the game server. Is it running?';
+  if (/locked/i.test(msg)) return t().roomRacing;
+  if (/not found|invalid/i.test(msg)) return t().roomNotFound;
+  if (/full|maxClients/i.test(msg)) return t().roomFull;
+  if (/fetch|network|ECONNREFUSED|websocket/i.test(msg)) return t().serverUnreachable;
   return msg;
 }

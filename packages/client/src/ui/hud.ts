@@ -1,6 +1,7 @@
 import type { Difficulty } from '@toot/shared';
+import { t } from '../i18n.ts';
 
-/** One key hint in the bottom bar, such as `R` Restart. */
+/** One key hint in the bottom bar, such as `R` Restart (label already translated). */
 export interface KeyHint {
   key: string;
   label: string;
@@ -79,13 +80,13 @@ export class Hud {
       f.className = i < s.checkpoint ? 'flag reached' : 'flag';
       return f;
     }));
-    this.flags.title = `Checkpoints ${s.checkpoint}/${s.checkpoints}`;
+    this.flags.title = t().checkpoints(s.checkpoint, s.checkpoints);
     this.pops.replaceChildren(icon('💥'), text(`${s.pops}`));
-    this.pops.title = 'Pops';
+    this.pops.title = t().pops;
     this.pops.classList.toggle('bad', s.pops > 0);
     this.best.hidden = s.bestText === null;
     this.best.replaceChildren(icon('🏆'), text(s.bestText ?? ''));
-    this.best.title = 'Best time';
+    this.best.title = t().bestTime;
 
     const badge = document.createElement('span');
     badge.className = `hud-badge ${s.difficulty}`;
@@ -99,13 +100,13 @@ export class Hud {
       room.className = 'hud-room';
       const code = document.createElement('strong');
       code.textContent = s.room;
-      room.append(text('Room '), code, text(` · ${s.players} ${s.players === 1 ? 'player' : 'players'}`));
+      room.append(text(`${t().room} `), code, text(` · ${t().playerCount(s.players ?? 1)}`));
       infoChildren.push(room);
     }
     if (!this.touch) {
       const keys = document.createElement('div');
       keys.className = 'hud-room';
-      keys.append(text(s.keys.length ? 'Your keys ' : 'No seats'), ...s.keys.map((k) => kbd(k)));
+      keys.append(text(s.keys.length ? `${t().yourKeys} ` : t().noSeats), ...s.keys.map((k) => kbd(k)));
       infoChildren.push(keys);
     }
     this.info.replaceChildren(...infoChildren);
@@ -118,8 +119,8 @@ export class Hud {
     }));
 
     this.prompt.hidden = !s.ready;
-    if (this.touch) this.prompt.replaceChildren(text('Hold your buttons to fart!'));
-    else this.prompt.replaceChildren(text('Hold '), ...s.keys.map((k) => kbd(k)), text(' to fart!'));
+    if (this.touch) this.prompt.replaceChildren(text(t().holdButtons));
+    else this.prompt.replaceChildren(text(`${t().holdKeys[0]} `), ...s.keys.map((k) => kbd(k)), text(` ${t().holdKeys[1]}`));
   }
 
   destroy() {
