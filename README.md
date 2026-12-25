@@ -71,6 +71,8 @@ all the seats, the scoreboard compares the animals instead.
 | **Bruno** | Brown tabby cat whose back legs are paralyzed; he gets around in a little wheelchair. **Special power:** see below |
 | **Foguete** | Brown miniature pinscher (small, with a higher-pitched toot) |
 | **Jojo** | White cat with black markings |
+| **Joel** | Brown dog with a black back and black ears |
+| **Donatello** | Yellow cat with darker stripes |
 | **Julia** | Caramel dog with a dark muzzle, like the *vira-lata caramelo*, Brazil's beloved mixed-breed street dog |
 
 ### Bruno's special power
@@ -286,7 +288,7 @@ packages/
   client/    The game in the browser (Phaser 4 + Vite)
     src/ui/      Menu and lobby (HTML over the game), animal picker, touch controls
     src/race/    Race drivers: solo (local simulation) and online (server + interpolation)
-    src/render/  Vector drawing of the tube, the 8 animals and the levels
+    src/render/  Vector drawing of the tube, the 10 animals and the levels
     src/audio/   Synthesized sound effects (Web Audio API, no audio files)
     src/voice/   Voice chat (WebRTC mesh, signaling through the game server)
     src/scenes/  Game scenes

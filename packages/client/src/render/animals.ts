@@ -29,6 +29,8 @@ export interface AnimalLook {
   /** A second patch color (tricolor coats). */
   patch2?: number;
   bib?: boolean;
+  /** Back covered in the accent color, with the fur showing at the sides. */
+  saddle?: boolean;
   /** Muzzle in a different color (dark dog). */
   muzzle?: number;
   /** Cat without ears. */
@@ -48,7 +50,7 @@ export interface AnimalLook {
 }
 
 /**
- * The 8 characters players can pick from (index = PlayerView.look). The first ones fill the
+ * The 10 characters players can pick from (index = PlayerView.look). The first ones fill the
  * extra seats when there are fewer than 4 players, so cats and dogs are mixed.
  */
 export const LOOKS: AnimalLook[] = [
@@ -60,6 +62,8 @@ export const LOOKS: AnimalLook[] = [
   { name: 'Nora', kind: 'cat', fur: 0xf4efe6, acc: 0xf2a03d, patch: true, patch2: 0x2f2f38 },
   { name: 'Bruno', kind: 'cat', fur: 0xa5835f, acc: 0x5e4630, stripes: true, wheels: true },
   { name: 'Jojo', kind: 'cat', fur: 0xf4f1ea, acc: 0x2f2f38, patch: true, patch2: 0x2f2f38 },
+  { name: 'Joel', kind: 'dog', fur: 0x96603a, acc: 0x33323a, muzzle: 0xb98254, saddle: true },
+  { name: 'Donatello', kind: 'cat', fur: 0xf5c04e, acc: 0xd48a26, stripes: true },
 ];
 
 /** open: normal eyes · blink: closed for a moment · strain: squinting while farting. */
@@ -165,6 +169,10 @@ export function drawAnimal(g: Pen, a: AnimalLook, lift: number, wiggle: number, 
   if (a.stripes) {
     g.lineStyle(0.45, a.acc);
     for (const x of [-2.2, -0.9, 0.4]) g.strokePoints(bezier([[x, -2.5], [x + 0.5, 0], [x, 2.5]], 6));
+  }
+  if (a.saddle) {
+    g.fillStyle(a.acc);
+    g.fillEllipse(-1.3, 0, 5.2, 4.2);
   }
   if (a.patch) {
     g.fillStyle(a.acc);

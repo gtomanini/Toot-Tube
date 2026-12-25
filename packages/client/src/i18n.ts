@@ -144,6 +144,8 @@ const en = {
     Bruno: 'brown tabby cat on wheels (his back legs are paralyzed)',
     Foguete: 'brown miniature pinscher',
     Jojo: 'white cat with black markings',
+    Joel: 'brown and black dog',
+    Donatello: 'yellow cat',
     Julia: 'caramel dog',
   } as Record<string, string>,
 };
@@ -277,6 +279,8 @@ const pt: Texts = {
     Bruno: 'gato malhado marrom em cadeira de rodas (as patas de trás são paralisadas)',
     Foguete: 'pinscher miniatura marrom',
     Jojo: 'gato branco com manchas pretas',
+    Joel: 'cachorro marrom e preto',
+    Donatello: 'gato amarelo',
     Julia: 'cachorro caramelo',
   },
 };

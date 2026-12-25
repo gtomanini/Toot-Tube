@@ -205,10 +205,10 @@ Each stage ends with something playable and verifiable.
   Use CC0 sounds or record/generate our own.
 - **Done when:** you want to show it to your friends.
 - Notes:
-  - 8 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
+  - 10 named characters, picked in the menu (remembered) or in the lobby (`setLook`): cats
     Bilu (black), Cotoco (white, no ears), Emily (gray tabby), Nora (calico), Bruno (brown
-    tabby in a wheelchair, back legs paralyzed) and Jojo (white with black markings); dogs
-    Foguete (brown miniature pinscher) and Julia (caramel). Dark-furred characters get colored
+    tabby in a wheelchair, back legs paralyzed), Jojo (white with black markings) and Donatello (yellow); dogs
+    Foguete (brown miniature pinscher), Julia (caramel) and Joel (brown and black). Dark-furred characters get colored
     eyes.
   - Bruno's power (in the shared simulation, `stepRun`): while he farts, a poop drops at
     `POOP_RATE` per second (random, decided by the server online) and pushes the tube by

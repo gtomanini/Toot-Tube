@@ -10,15 +10,15 @@ All notable changes to Toot Tube are listed here. Versions follow
 - Moving obstacles in six levels: whirlpools, drifting logs and alligators.
 - A scoreboard at the end of the race: who farted the most, who moved the tube forward and who
   caused the bumps and pops, with awards.
-- Julia, a caramel dog.
+- Julia, a caramel dog; Joel, a brown and black dog; and Donatello, a yellow cat.
 - The whole game in Brazilian Portuguese as well as English. It starts in the browser's
   language, and a switch in the menu and the lobby changes it.
 - Voice chat relay (TURN) through the game server, for mobile and strict networks.
 
 ### Removed
 
-- Biscuit, Patches, Mocha and Bandit. There are now 8 characters: Bilu, Cotoco, Emily, Nora,
-  Bruno and Jojo (cats); Foguete and Julia (dogs).
+- Biscuit, Patches, Mocha and Bandit. There are now 10 characters: Bilu, Cotoco, Emily, Nora,
+  Bruno, Jojo and Donatello (cats); Foguete, Julia and Joel (dogs).
 
 ### Fixed
 
