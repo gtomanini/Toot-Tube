@@ -15,6 +15,7 @@ import {
   assignSeats,
   buildWorld,
   createRun,
+  emptyStats,
   handOverSeats,
   poopSeats,
   randomRoomCode,
@@ -158,7 +159,11 @@ export class RaftRoom extends Room<{ state: RaftStateType }> {
       const owners = handOverSeats(this.state.seats.map((s) => s.owner), id);
       owners.forEach((owner, i) => {
         const seat = this.state.seats[i]!;
-        if (seat.owner !== owner) seat.holding = false;
+        if (seat.owner !== owner) {
+          seat.holding = false;
+          // The new owner starts from zero on the scoreboard.
+          if (this.run) this.run.stats[i] = emptyStats();
+        }
         seat.owner = owner;
       });
     }

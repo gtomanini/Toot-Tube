@@ -6,22 +6,85 @@ import {
   BRANCH_RADIUS,
   DIFFICULTIES,
   FIXED_STEP,
+  GATOR_RADIUS,
+  LOG_RADIUS,
   RAFT_RADIUS,
   THORN_REACH,
+  awayFromSegment,
   bankXAt,
   buildWorld,
   createRun,
   distanceToSegment,
   fartDirection,
+  gatorAt,
   levelSegments,
+  logAt,
   stepRun,
   type Difficulty,
   type LevelData,
   type RunEvent,
+  type Segment,
   type Vec2,
 } from '../src/index.ts';
 
 const CELL = 20;
+
+/** How many moments of a moving obstacle's cycle the checks look at. */
+const SAMPLES = 24;
+
+/** Everywhere the logs and alligators of a level can be. */
+function sweeps(level: LevelData) {
+  const at = <T extends { period: number }>(list: readonly T[] | undefined, pose: (o: T, t: number) => Segment) =>
+    (list ?? []).map((o) => Array.from({ length: SAMPLES }, (_, i) => pose(o, (o.period * i) / SAMPLES)));
+  return { logs: at(level.logs, logAt), gators: at(level.gators, gatorAt) };
+}
+
+/** Shortest distance between two segments (sampled along the first one, which is short). */
+function segmentGap(a: Segment, b: Segment): number {
+  let min = Infinity;
+  for (let i = 0; i <= 8; i++) min = Math.min(min, distanceToSegment(a.ax + ((a.bx - a.ax) * i) / 8, a.ay + ((a.by - a.ay) * i) / 8, b));
+  return min;
+}
+
+/** Placement rules for the moving obstacles; returns what is wrong (empty = all good). */
+export function obstacleProblems(level: LevelData): string[] {
+  const out: string[] = [];
+  const banks = levelSegments(level);
+  const spawns = [level.start, ...level.checkpoints.map((c) => c.spawn)];
+  const { logs, gators } = sweeps(level);
+  const spawnGap = (s: Segment) => Math.min(...spawns.map((p) => distanceToSegment(p.x, p.y, s))) - RAFT_RADIUS;
+  logs.forEach((poses, i) => {
+    const solid = Math.min(...poses.flatMap((s) => [
+      ...banks.map((b) => segmentGap(s, b)),
+      ...level.rocks.map((r) => distanceToSegment(r.x, r.y, s) - r.r),
+    ])) - LOG_RADIUS;
+    // A log must never be able to squeeze the tube against something.
+    if (solid < RAFT_RADIUS * 2 + 10) out.push(`log ${i} can squeeze the tube (gap ${Math.round(solid)})`);
+    const thorns = Math.min(Infinity, ...poses.flatMap((s) => [
+      ...level.thorns.map((t) => distanceToSegment(t.x, t.y, s) - t.r),
+      ...level.branches.map((b) => segmentGap(s, b)),
+    ])) - LOG_RADIUS;
+    if (thorns < RAFT_RADIUS * 2 + 30) out.push(`log ${i} can shove the tube into thorns (gap ${Math.round(thorns)})`);
+    if (Math.min(...poses.map(spawnGap)) - LOG_RADIUS < 60) out.push(`log ${i} reaches a respawn point`);
+  });
+  gators.forEach((poses, i) => {
+    const solid = Math.min(...poses.flatMap((s) => [
+      ...banks.map((b) => segmentGap(s, b)),
+      ...level.rocks.map((r) => distanceToSegment(r.x, r.y, s) - r.r),
+      ...level.thorns.map((t) => distanceToSegment(t.x, t.y, s) - t.r),
+      ...level.branches.map((b) => segmentGap(s, b)),
+    ])) - GATOR_RADIUS;
+    if (solid < 12) out.push(`alligator ${i} runs into something (gap ${Math.round(solid)})`);
+    if (Math.min(...poses.map(spawnGap)) - GATOR_RADIUS < 110) out.push(`alligator ${i} reaches a respawn point`);
+  });
+  (level.whirlpools ?? []).forEach((p, i) => {
+    const near = (d: number) => d < p.r + RAFT_RADIUS;
+    if (level.thorns.some((t) => near(Math.hypot(t.x - p.x, t.y - p.y) - t.r)) || level.branches.some((b) => near(distanceToSegment(p.x, p.y, b)))) out.push(`whirlpool ${i} drags the tube into thorns`);
+    if (spawns.some((s) => near(Math.hypot(s.x - p.x, s.y - p.y)))) out.push(`whirlpool ${i} reaches a respawn point`);
+    if (level.rocks.some((r) => Math.hypot(r.x - p.x, r.y - p.y) < p.r * 0.6 + r.r) || banks.some((b) => distanceToSegment(p.x, p.y, b) < p.r * 0.6)) out.push(`whirlpool ${i} overlaps the land or a rock`);
+  });
+  return out;
+}
 
 /** Extra room the free path keeps from walls/rocks and from things that pop the tube. */
 export interface Margins {
@@ -31,8 +94,14 @@ export interface Margins {
 
 export const DEFAULT_MARGINS: Margins = { solid: 12, hazard: 30 };
 
-/** Grid of tube-center positions that keep the margins. */
-function freeGrid(level: LevelData, m: Margins) {
+/**
+ * Grid of tube-center positions that keep the margins. `around` also stays out of everywhere
+ * the moving obstacles can be.
+ */
+function freeGrid(level: LevelData, m: Margins, around: boolean) {
+  const moving = around ? sweeps(level) : { logs: [], gators: [] };
+  const logs = moving.logs.flat();
+  const gators = moving.gators.flat();
   const xs = [...level.leftBank, ...level.rightBank].map((p) => p.x);
   const minX = Math.min(...xs);
   const maxX = Math.max(...xs);
@@ -54,6 +123,9 @@ function freeGrid(level: LevelData, m: Margins) {
       if (ok) for (const k of level.rocks) if (Math.hypot(x - k.x, y - k.y) < RAFT_RADIUS + k.r + m.solid) { ok = false; break; }
       if (ok) for (const t of level.thorns) if (Math.hypot(x - t.x, y - t.y) < RAFT_RADIUS + t.r + THORN_REACH + m.hazard) { ok = false; break; }
       if (ok) for (const b of level.branches) if (distanceToSegment(x, y, b) < RAFT_RADIUS + BRANCH_RADIUS + m.hazard) { ok = false; break; }
+      if (ok) for (const s of logs) if (distanceToSegment(x, y, s) < RAFT_RADIUS + LOG_RADIUS + m.solid) { ok = false; break; }
+      if (ok) for (const s of gators) if (distanceToSegment(x, y, s) < RAFT_RADIUS + GATOR_RADIUS + m.solid) { ok = false; break; }
+      if (ok) for (const p of around ? level.whirlpools ?? [] : []) if (Math.hypot(x - p.x, y - p.y) < p.r * 0.8) { ok = false; break; }
       if (ok) free[r * cols + c] = 1;
     }
   }
@@ -66,8 +138,8 @@ function freeGrid(level: LevelData, m: Margins) {
  * Shortest free path for the tube center from `from` to the finish line, or null.
  * Breadth-first on the grid, then thinned to one point every ~60 units.
  */
-export function findPath(level: LevelData, m: Margins = DEFAULT_MARGINS, from: Vec2 = level.start): Vec2[] | null {
-  const g = freeGrid(level, m);
+export function findPath(level: LevelData, m: Margins = DEFAULT_MARGINS, from: Vec2 = level.start, around = false): Vec2[] | null {
+  const g = freeGrid(level, m, around);
   const start = g.toCell(from);
   // Snap the start to the nearest free cell (spawns can sit a bit inside a margin).
   let best = -1;
@@ -126,13 +198,38 @@ function smooth(cells: Vec2[]): Vec2[] {
   return out;
 }
 
-/** The free path that keeps the most room from hazards (the autopilot's line). */
+/** The free path that keeps the most room from hazards, around the moving ones if possible (the autopilot's line). */
 export function safestPath(level: LevelData, from: Vec2 = level.start): Vec2[] | null {
-  for (const hazard of [110, 90, 70, 50]) {
-    const path = findPath(level, { solid: 20, hazard }, from);
-    if (path) return path;
+  const moving = !!(level.logs?.length || level.gators?.length || level.whirlpools?.length);
+  for (const around of moving ? [true, false] : [false]) {
+    for (const hazard of [110, 90, 70, 50]) {
+      const path = findPath(level, { solid: 20, hazard }, from, around);
+      if (path) return path;
+    }
   }
   return findPath(level, DEFAULT_MARGINS, from);
+}
+
+/** Extra speed the autopilot wants, away from alligators it is about to meet. */
+function dodgeGators(level: LevelData, b: { x: number; y: number; vx: number; vy: number }, time: number): Vec2 {
+  const out = { x: 0, y: 0 };
+  const room = 70;
+  for (const g of level.gators ?? []) {
+    let closest = room;
+    let away: Vec2 = { x: 0, y: 0 };
+    for (let ahead = 0; ahead <= 1.2; ahead += 0.15) {
+      const n = awayFromSegment({ x: b.x + b.vx * ahead, y: b.y + b.vy * ahead }, gatorAt(g, time + ahead));
+      const gap = n.d - RAFT_RADIUS - GATOR_RADIUS;
+      if (gap < closest) {
+        closest = gap;
+        away = n;
+      }
+    }
+    const push = 260 * (1 - Math.max(0, closest) / room);
+    out.x += away.x * push;
+    out.y += away.y * push;
+  }
+  return out;
 }
 
 export interface AutopilotResult {
@@ -165,8 +262,9 @@ export function autopilot(level: LevelData, difficulty: Difficulty, limitSeconds
       const dy = target.y - b.y;
       const d = Math.hypot(dx, dy) || 1;
       const cruise = 150;
-      const ax = (dx / d) * cruise - b.vx;
-      const ay = (dy / d) * cruise - b.vy;
+      const dodge = dodgeGators(level, b, run.timeMs / 1000);
+      const ax = (dx / d) * cruise + dodge.x - b.vx;
+      const ay = (dy / d) * cruise + dodge.y - b.vy;
       const a = Math.hypot(ax, ay) || 1;
       for (let i = 0; i < 4; i++) {
         const gas = fartDirection(b, i, cfg);

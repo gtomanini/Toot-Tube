@@ -1,6 +1,7 @@
-import type { Difficulty, LevelData, PhysicsConfig, RaftBody, RunEvent, RunPhase } from '@toot/shared';
+import type { Difficulty, LevelData, PhysicsConfig, RaftBody, RunEvent, RunPhase, SeatStats } from '@toot/shared';
 import type { AnimalLook } from '../render/animals.ts';
 import type { KeyHint } from '../ui/hud.ts';
+import type { ResultRow } from '../ui/results.ts';
 
 export interface SeatView {
   /** Controlled by this player. */
@@ -26,6 +27,8 @@ export interface RaceDriver {
   level(): LevelData;
   phase(): RunPhase;
   timeMs(): number;
+  /** Race clock that matches the drawn pose (interpolated when online), for the moving obstacles. */
+  drawTimeMs(): number;
   checkpoint(): number;
   pops(): number;
   difficulty(): Difficulty;
@@ -35,6 +38,8 @@ export interface RaceDriver {
   looks(): AnimalLook[];
   /** HUD parts that depend on the mode: room, keys and key hints. */
   hudInfo(): { room?: string; players?: number; keys: string[]; hints: KeyHint[] };
+  /** Lines of the final scoreboard, from the stats of each seat. */
+  results(stats: readonly SeatStats[]): ResultRow[];
   /** Line shown on the victory screen under the results. */
   victoryHint(): string;
   /** Whether this player may restart the race (solo, or the online host). */

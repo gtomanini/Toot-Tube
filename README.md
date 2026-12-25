@@ -29,19 +29,36 @@ To play alone, pick a level in the menu and click **Play solo**.
 | # | Level | What makes it tricky |
 |---|---|---|
 | 1 | Lazy River | A calm warm-up with a few rocks, thorns and branches |
-| 2 | Pebble Run | A slalom through lots of rocks, with rapids that carry you up through them |
+| 2 | Pebble Run | A slalom through lots of rocks, with rapids that carry you up through them, and three whirlpools |
 | 3 | Bramble Bends | A snaking river with thorny branches at every bend; at some bends the current pushes you toward them |
-| 4 | Thorn Lagoon | The river opens into a wide lake full of floating thorn balls |
+| 4 | Thorn Lagoon | The river opens into a wide lake full of floating thorn balls, patrolled by four alligators |
 | 5 | The Narrows | A tight zig-zag canyon where the tube barely fits, flowing against you |
-| 6 | Gassy Gauntlet | Four checkpoints and everything at once |
-| 7 | Pinball Pond | A wide pond of big round rocks to bounce between (wild on Chaos) |
-| 8 | Beaver Dams | Thorny branches from alternating banks: weave left and right while side currents push you toward them |
+| 6 | Gassy Gauntlet | Four checkpoints and everything at once: logs, alligators and a whirlpool too |
+| 7 | Pinball Pond | A wide pond of big round rocks to bounce between (wild on Chaos), with whirlpools and drifting logs |
+| 8 | Beaver Dams | Thorny branches from alternating banks: weave left and right while side currents push you toward them and logs drift across |
 | 9 | Boulder Maze | Walls of rocks across the river, each with one gap to find |
 | 10 | Fork in the River | An island splits the river: a wide thorny channel that flows your way, or a narrow clean one that flows against you |
-| 11 | The Long Toot | The marathon: dams, a boulder maze, a canyon against the current and a drifting thorn lake, five checkpoints |
+| 11 | The Long Toot | The marathon: dams, a boulder maze, a canyon against the current and a drifting thorn lake, with whirlpools, logs and alligators; five checkpoints |
 
 Every level is checked by `npm run check:levels`: a free path must exist from the start to
-the finish, and an autopilot must be able to finish it on every difficulty.
+the finish, moving obstacles must be placed fairly (no log can crush the tube, nothing reaches
+a respawn point), and an autopilot must be able to finish it on every difficulty.
+
+### Moving obstacles
+
+- **Whirlpools** drag the tube around and toward the middle, and make it spin, so your keys end
+  up pointing somewhere else. They do not pop it.
+- **Logs** drift from side to side. They are solid: they bounce the tube and shove it along.
+- **Alligators** swim back and forth. Touching one pops the tube. *Chomp!*
+
+### Scoreboard
+
+At the end of a race, everyone sees who did what: seconds farting, how far each one pushed the
+tube up the river (it can be negative!), and the bumps and pops they **caused**. The game keeps
+track of how much each seat contributed to the tube's speed, so the blame goes to whoever pushed
+it into the rock. Hits caused by the river itself count for nobody. There are awards for the
+gassiest player, the tube engine, the rock magnet and the tube popper. If one person controls
+all the seats, the scoreboard compares the animals instead.
 
 ### Characters
 

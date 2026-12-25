@@ -1,6 +1,8 @@
 import { RAFT_RADIUS, type PhysicsConfig } from './config.ts';
-import { BRANCH_RADIUS, THORN_REACH, distanceToSegment, levelSegments, type LevelData, type Vec2 } from './level.ts';
-import { createRaft, fartDirection, stepRaft, type RaftBody, type SeatInputs, type StepWorld } from './physics.ts';
+import { BRANCH_RADIUS, THORN_REACH, levelSegments, type LevelData, type Vec2 } from './level.ts';
+import { GATOR_RADIUS, gatorAt } from './obstacles.ts';
+import { awayFromSegment, createRaft, fartDirection, stepRaft, type RaftBody, type SeatInputs, type StepWorld } from './physics.ts';
+import { blame, createShares, createStats, type SeatStats, type Shares } from './stats.ts';
 
 /**
  * ready: waiting for the first fart (the timer has not started).
@@ -14,6 +16,9 @@ export type RunPhase = 'ready' | 'running' | 'popped' | 'finished';
 export const POP_DURATION = 1.2;
 /** Hits slower than this do not produce an impact event. */
 const MIN_IMPACT_SPEED = 60;
+/** A hit counts on the scoreboard from this speed, and at most once per BUMP_GAP_MS. */
+const MIN_BUMP_SPEED = 110;
+const BUMP_GAP_MS = 300;
 
 /** Bruno's power: while he farts, a poop drops out this many times per second on average. */
 export const POOP_RATE = 0.7;
@@ -29,24 +34,33 @@ export interface RunState {
   pops: number;
   /** Seconds left in the popped state. */
   popTimer: number;
+  /** Per seat, for the scoreboard. */
+  stats: SeatStats[];
+  /** Speed each seat gave the tube (to know who to blame for a hit). */
+  shares: Shares;
+  /** Race time of the last hit counted in the stats. */
+  lastBumpMs: number;
 }
+
+/** What popped the tube. */
+export type PopCause = 'thorn' | 'gator';
 
 export type RunEvent =
   | { type: 'start' }
   | { type: 'impact'; speed: number }
-  | { type: 'pop'; x: number; y: number }
+  | { type: 'pop'; x: number; y: number; cause: PopCause }
   | { type: 'respawn' }
   | { type: 'checkpoint'; index: number }
   /** Bruno dropped a poop from `seat` (it also gave the tube a little boost). */
   | { type: 'poop'; seat: number }
-  | { type: 'finish'; timeMs: number };
+  | { type: 'finish'; timeMs: number; stats: SeatStats[] };
 
 export interface LevelWorld extends StepWorld {
   level: LevelData;
 }
 
 export function buildWorld(level: LevelData): LevelWorld {
-  return { level, segments: levelSegments(level), rocks: level.rocks, currents: level.currents };
+  return { level, segments: levelSegments(level), rocks: level.rocks, currents: level.currents, whirlpools: level.whirlpools, logs: level.logs };
 }
 
 export function createRun(level: LevelData): RunState {
@@ -57,6 +71,9 @@ export function createRun(level: LevelData): RunState {
     checkpoint: -1,
     pops: 0,
     popTimer: 0,
+    stats: createStats(),
+    shares: createShares(),
+    lastBumpMs: -Infinity,
   };
 }
 
@@ -64,15 +81,23 @@ export function respawnPoint(level: LevelData, checkpoint: number): Vec2 {
   return level.checkpoints[checkpoint]?.spawn ?? level.start;
 }
 
-/** True when the tube touches a thorn ball or a thorny branch. */
-export function touchesHazard(body: RaftBody, level: LevelData): boolean {
+/** What the tube touches that pops it (a thorn ball, a thorny branch or an alligator), if anything. */
+export function hazardAt(body: RaftBody, level: LevelData, time: number): { cause: PopCause; nx: number; ny: number } | null {
   for (const t of level.thorns) {
-    if (Math.hypot(body.x - t.x, body.y - t.y) < RAFT_RADIUS + t.r + THORN_REACH) return true;
+    const ox = body.x - t.x;
+    const oy = body.y - t.y;
+    const d = Math.hypot(ox, oy);
+    if (d < RAFT_RADIUS + t.r + THORN_REACH) return { cause: 'thorn', nx: ox / (d || 1), ny: oy / (d || 1) };
   }
   for (const b of level.branches) {
-    if (distanceToSegment(body.x, body.y, b) < RAFT_RADIUS + BRANCH_RADIUS) return true;
+    const n = awayFromSegment(body, b);
+    if (n.d < RAFT_RADIUS + BRANCH_RADIUS) return { cause: 'thorn', nx: n.x, ny: n.y };
   }
-  return false;
+  for (const g of level.gators ?? []) {
+    const n = awayFromSegment(body, gatorAt(g, time));
+    if (n.d < RAFT_RADIUS + GATOR_RADIUS) return { cause: 'gator', nx: n.x, ny: n.y };
+  }
+  return null;
 }
 
 /**
@@ -100,7 +125,7 @@ export function stepRun(
   }
 
   if (run.phase === 'finished') {
-    stepRaft(run.body, idle, cfg, world, dt);
+    stepRaft(run.body, idle, cfg, world, dt, run.timeMs / 1000);
     return events;
   }
 
@@ -119,6 +144,7 @@ export function stepRun(
     if (run.popTimer <= 0) {
       const p = respawnPoint(level, run.checkpoint);
       run.body = createRaft(p.x, p.y);
+      run.shares = createShares();
       run.phase = 'running';
       events.push({ type: 'respawn' });
     }
@@ -131,17 +157,39 @@ export function stepRun(
     const gas = fartDirection(run.body, seat, cfg);
     run.body.vx -= gas.x * POOP_BOOST;
     run.body.vy -= gas.y * POOP_BOOST;
+    run.shares[seat]!.x -= gas.x * POOP_BOOST;
+    run.shares[seat]!.y -= gas.y * POOP_BOOST;
     events.push({ type: 'poop', seat });
   }
 
-  const { impacts } = stepRaft(run.body, inputs, cfg, world, dt);
-  for (const speed of impacts) if (speed >= MIN_IMPACT_SPEED) events.push({ type: 'impact', speed });
+  const { impacts } = stepRaft(run.body, inputs, cfg, world, dt, run.timeMs / 1000, run.shares);
+  for (const hit of impacts) {
+    if (hit.speed >= MIN_IMPACT_SPEED) events.push({ type: 'impact', speed: hit.speed });
+    if (hit.speed >= MIN_BUMP_SPEED && run.timeMs - run.lastBumpMs >= BUMP_GAP_MS) {
+      run.lastBumpMs = run.timeMs;
+      const guilty = run.stats[blame(run.shares, hit.nx, hit.ny)];
+      if (guilty) guilty.bumps += 1;
+    }
+    // The bounce takes away each seat's speed into the obstacle, as it does for the tube.
+    for (const s of run.shares) {
+      const into = s.x * hit.nx + s.y * hit.ny;
+      s.x -= (1 + cfg.restitution) * into * hit.nx;
+      s.y -= (1 + cfg.restitution) * into * hit.ny;
+    }
+  }
+  run.stats.forEach((s, seat) => {
+    if (inputs[seat]) s.fartSeconds += dt;
+    s.distance -= run.shares[seat]!.y * dt;
+  });
 
-  if (touchesHazard(run.body, level)) {
+  const hazard = hazardAt(run.body, level, run.timeMs / 1000);
+  if (hazard) {
+    const guilty = run.stats[blame(run.shares, hazard.nx, hazard.ny)];
+    if (guilty) guilty.pops += 1;
     run.phase = 'popped';
     run.popTimer = POP_DURATION;
     run.pops += 1;
-    events.push({ type: 'pop', x: run.body.x, y: run.body.y });
+    events.push({ type: 'pop', x: run.body.x, y: run.body.y, cause: hazard.cause });
     return events;
   }
 
@@ -152,7 +200,7 @@ export function stepRun(
 
   if (run.body.y < level.finishY) {
     run.phase = 'finished';
-    events.push({ type: 'finish', timeMs: run.timeMs });
+    events.push({ type: 'finish', timeMs: run.timeMs, stats: run.stats });
   }
   return events;
 }

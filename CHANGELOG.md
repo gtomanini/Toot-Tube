@@ -7,6 +7,9 @@ All notable changes to Toot Tube are listed here. Versions follow
 
 ### Added
 
+- Moving obstacles in six levels: whirlpools, drifting logs and alligators.
+- A scoreboard at the end of the race: who farted the most, who moved the tube forward and who
+  caused the bumps and pops, with awards.
 - Julia, a caramel dog.
 - The whole game in Brazilian Portuguese as well as English. It starts in the browser's
   language, and a switch in the menu and the lobby changes it.
@@ -19,6 +22,7 @@ All notable changes to Toot Tube are listed here. Versions follow
 
 ### Fixed
 
+- Online, the panel at the end of a race could disappear right after it showed up.
 - On small screens the top of the lobby (room code, invite link) could not be reached.
 - The physics tuning panel no longer opens behind the level card.
 

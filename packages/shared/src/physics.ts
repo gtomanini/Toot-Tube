@@ -1,5 +1,7 @@
 import { RAFT_RADIUS, type PhysicsConfig } from './config.ts';
 import { currentAt, type Current, type Rock, type Segment } from './level.ts';
+import { LOG_RADIUS, logAt, whirlAt, type Log, type Whirlpool } from './obstacles.ts';
+import type { Shares } from './stats.ts';
 
 export interface RaftBody {
   x: number;
@@ -41,15 +43,35 @@ export interface StepWorld {
   segments: readonly Segment[];
   rocks: readonly Rock[];
   currents?: readonly Current[];
+  whirlpools?: readonly Whirlpool[];
+  logs?: readonly Log[];
+}
+
+/** One hit: its speed, and the direction from the obstacle to the tube. */
+export interface Impact {
+  speed: number;
+  nx: number;
+  ny: number;
 }
 
 export interface StepResult {
-  /** Speed of each hit during this step (for sound and effects). */
-  impacts: number[];
+  impacts: Impact[];
 }
 
-/** Advances the raft simulation by `dt` seconds. Mutates `body`. */
-export function stepRaft(body: RaftBody, inputs: SeatInputs, cfg: PhysicsConfig, world: StepWorld, dt: number): StepResult {
+/**
+ * Advances the raft simulation by `dt` seconds. Mutates `body`. `time` is the race clock in
+ * seconds (moving obstacles depend on it); `shares`, if given, tracks the speed each seat gave
+ * the tube (see stats.ts).
+ */
+export function stepRaft(
+  body: RaftBody,
+  inputs: SeatInputs,
+  cfg: PhysicsConfig,
+  world: StepWorld,
+  dt: number,
+  time = 0,
+  shares: Shares = [],
+): StepResult {
   const R = RAFT_RADIUS;
 
   for (let seat = 0; seat < 4; seat++) {
@@ -59,6 +81,11 @@ export function stepRaft(body: RaftBody, inputs: SeatInputs, cfg: PhysicsConfig,
     const fy = -gas.y * cfg.thrust;
     body.vx += fx * dt;
     body.vy += fy * dt;
+    const share = shares[seat];
+    if (share) {
+      share.x += fx * dt;
+      share.y += fy * dt;
+    }
     // Torque: the force is applied at the rim, at the seat position.
     const o = seatOutward(body, seat);
     const torque = o.x * R * fy - o.y * R * fx;
@@ -69,46 +96,73 @@ export function stepRaft(body: RaftBody, inputs: SeatInputs, cfg: PhysicsConfig,
   const ang = Math.exp(-cfg.angularDrag * dt);
   // Drag works against the water, so in a current the tube drifts along with the flow.
   const water = currentAt(world.currents, body.x, body.y);
-  const wx = water.x * cfg.current;
-  const wy = water.y * cfg.current;
+  const whirl = whirlAt(world.whirlpools, body.x, body.y);
+  const wx = (water.x + whirl.x) * cfg.current;
+  const wy = (water.y + whirl.y) * cfg.current;
+  const turn = whirl.turn * cfg.current;
   body.vx = wx + (body.vx - wx) * lin;
   body.vy = wy + (body.vy - wy) * lin;
-  body.va *= ang;
+  body.va = turn + (body.va - turn) * ang;
+  for (const s of shares) {
+    s.x *= lin;
+    s.y *= lin;
+  }
 
   body.x += body.vx * dt;
   body.y += body.vy * dt;
   body.angle += body.va * dt;
 
-  const impacts: number[] = [];
+  const impacts: Impact[] = [];
+  const logs = (world.logs ?? []).map((l) => logAt(l, time));
+  const hit = (nx: number, ny: number, pen: number, vx = 0, vy = 0) => resolveContact(body, nx, ny, pen, cfg, impacts, shares, vx, vy);
   for (let iter = 0; iter < 2; iter++) {
     for (const s of world.segments) {
-      const dx = s.bx - s.ax;
-      const dy = s.by - s.ay;
-      const len2 = dx * dx + dy * dy || 1;
-      const t = Math.max(0, Math.min(1, ((body.x - s.ax) * dx + (body.y - s.ay) * dy) / len2));
-      const px = s.ax + dx * t;
-      const py = s.ay + dy * t;
-      const ox = body.x - px;
-      const oy = body.y - py;
-      const d = Math.hypot(ox, oy);
-      if (d < R && d > 1e-6) resolveContact(body, ox / d, oy / d, R - d, cfg, impacts);
+      const n = awayFromSegment(body, s);
+      if (n.d < R && n.d > 1e-6) hit(n.x, n.y, R - n.d);
+    }
+    for (const s of logs) {
+      const n = awayFromSegment(body, s);
+      const min = R + LOG_RADIUS;
+      if (n.d < min && n.d > 1e-6) hit(n.x, n.y, min - n.d, s.vx, s.vy);
     }
     for (const rock of world.rocks) {
       const ox = body.x - rock.x;
       const oy = body.y - rock.y;
       const d = Math.hypot(ox, oy);
       const min = R + rock.r;
-      if (d < min && d > 1e-6) resolveContact(body, ox / d, oy / d, min - d, cfg, impacts);
+      if (d < min && d > 1e-6) hit(ox / d, oy / d, min - d);
     }
   }
   return { impacts };
 }
 
+/** Distance from a segment to the raft center, and the unit direction from one to the other. */
+export function awayFromSegment(p: { x: number; y: number }, s: Segment): { x: number; y: number; d: number } {
+  const dx = s.bx - s.ax;
+  const dy = s.by - s.ay;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - s.ax) * dx + (p.y - s.ay) * dy) / len2));
+  const ox = p.x - (s.ax + dx * t);
+  const oy = p.y - (s.ay + dy * t);
+  const d = Math.hypot(ox, oy);
+  return { x: ox / (d || 1), y: oy / (d || 1), d };
+}
+
 /**
- * Resolves one contact. (nx, ny) points from the obstacle to the raft center.
- * The normal impulse bounces; the tangential one (friction) spins.
+ * Resolves one contact. (nx, ny) points from the obstacle to the raft center, and (ovx, ovy) is
+ * the obstacle's velocity. The normal impulse bounces; the tangential one (friction) spins.
  */
-function resolveContact(body: RaftBody, nx: number, ny: number, pen: number, cfg: PhysicsConfig, impacts: number[]) {
+function resolveContact(
+  body: RaftBody,
+  nx: number,
+  ny: number,
+  pen: number,
+  cfg: PhysicsConfig,
+  impacts: Impact[],
+  shares: Shares,
+  ovx: number,
+  ovy: number,
+) {
   const R = RAFT_RADIUS;
   body.x += nx * pen;
   body.y += ny * pen;
@@ -116,9 +170,9 @@ function resolveContact(body: RaftBody, nx: number, ny: number, pen: number, cfg
   // Contact point relative to the center.
   const rx = -nx * R;
   const ry = -ny * R;
-  // Velocity of the contact point (linear + spin).
-  const vcx = body.vx - body.va * ry;
-  const vcy = body.vy + body.va * rx;
+  // Velocity of the contact point (linear + spin), as seen from the obstacle.
+  const vcx = body.vx - body.va * ry - ovx;
+  const vcy = body.vy + body.va * rx - ovy;
   const vn = vcx * nx + vcy * ny;
   if (vn >= 0) return;
 
@@ -134,5 +188,5 @@ function resolveContact(body: RaftBody, nx: number, ny: number, pen: number, cfg
   body.vx += jn * nx + jt * tx;
   body.vy += jn * ny + jt * ty;
   body.va += (rx * (jt * ty) - ry * (jt * tx)) / INERTIA;
-  impacts.push(-vn);
+  impacts.push({ speed: -vn, nx, ny });
 }

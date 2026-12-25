@@ -13,10 +13,12 @@ import {
   type PhysicsConfig,
   type RunEvent,
   type RunState,
+  type SeatStats,
 } from '@toot/shared';
 import { t } from '../i18n.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
 import { seatLooks } from '../render/looks.ts';
+import type { ResultRow } from '../ui/results.ts';
 import { loadLook } from '../ui/overlay.ts';
 import type { AnimalLook } from '../render/animals.ts';
 
@@ -51,6 +53,7 @@ export class SoloDriver implements RaceDriver {
   body() { return this.run.body; }
   phase() { return this.run.phase; }
   timeMs() { return this.run.timeMs; }
+  drawTimeMs() { return this.run.timeMs; }
   checkpoint() { return this.run.checkpoint; }
   pops() { return this.run.pops; }
   level() { return this.levelData; }
@@ -84,6 +87,11 @@ export class SoloDriver implements RaceDriver {
         { key: 'Esc', label: t().menu },
       ],
     };
+  }
+
+  results(stats: readonly SeatStats[]): ResultRow[] {
+    const looks = seatLookIndices(['me', 'me', 'me', 'me'], () => loadLook());
+    return stats.map((s, i) => ({ name: this.myLooks[i]!.name, look: looks[i]!, me: false, stats: s }));
   }
 
   victoryHint() {

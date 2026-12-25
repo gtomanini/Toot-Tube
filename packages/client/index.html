@@ -106,6 +106,42 @@
         #hud .hud-card { padding: 6px 10px; }
         #hud .hud-prompt { font-size: 13px; }
       }
+      /* Scoreboard at the end of a race */
+      #results { position: fixed; inset: 0; display: flex; pointer-events: none; padding: 12px; box-sizing: border-box; font: 600 14px system-ui, sans-serif; color: #2b2d42; }
+      #results[hidden] { display: none; }
+      #results .results-panel { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; box-sizing: border-box; padding: 16px 20px; background: rgba(244, 241, 234, 0.97); border: 4px solid #2b2d42; border-radius: 18px; box-shadow: 0 6px 0 rgba(43, 45, 66, 0.35); animation: results-in 0.3s cubic-bezier(0.3, 1.5, 0.6, 1); }
+      @keyframes results-in { from { transform: scale(0.8); opacity: 0; } }
+      #results h2 { margin: 0; font-size: 28px; line-height: 1; color: #2f8f5f; }
+      #results .results-summary { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; }
+      #results .results-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      #results .results-best { color: #b7791f; }
+      #results .results-more, #results .results-hint { color: #5a5d72; font-size: 13px; text-align: center; }
+      #results table { border-collapse: separate; border-spacing: 0 4px; font-variant-numeric: tabular-nums; }
+      #results th { font-size: 11px; font-weight: 600; color: #5a5d72; padding: 0 8px; text-align: right; }
+      #results td { background: #fff; padding: 5px 8px; text-align: right; white-space: nowrap; }
+      #results td:first-child { border-radius: 10px 0 0 10px; text-align: left; }
+      #results td:last-child { border-radius: 0 10px 10px 0; }
+      #results tr.me td { background: #ffe9a8; }
+      #results .results-player { display: flex; align-items: center; gap: 8px; }
+      #results .results-player canvas { flex-shrink: 0; }
+      #results .results-who { display: flex; flex-direction: column; gap: 1px; }
+      #results .results-name { font-weight: 800; }
+      #results .results-awards { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 11px; color: #5a5d72; }
+      @media (max-width: 520px) {
+        #results { padding: 6px; }
+        #results .results-panel { padding: 14px 10px; }
+        #results th, #results td { padding-left: 5px; padding-right: 5px; }
+        #results td { font-size: 13px; white-space: normal; }
+        #results th { font-size: 10px; }
+        #results .results-awards { flex-direction: column; }
+      }
+      @media (max-height: 500px) {
+        #results { padding: 48px 6px 6px; }
+        #results .results-panel { padding: 8px 16px; gap: 4px; }
+        #results h2 { font-size: 20px; }
+        #results .results-time { font-size: 18px; }
+        #results td { padding-top: 2px; padding-bottom: 2px; }
+      }
       /* Touch controls (phones and tablets) */
       #touch { position: fixed; inset: 0; pointer-events: none; font: 600 14px system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
       #touch .top-bar { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); left: max(8px, env(safe-area-inset-left)); display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }

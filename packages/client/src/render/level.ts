@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { bankXAt, currentAt, type LevelData, type Segment, type Vec2 } from '@toot/shared';
 import { OUTLINE } from './animals.ts';
+import { drawObstacles } from './obstacles.ts';
 import { toPoints } from './points.ts';
 
 const GRASS = 0x7cc66b;
@@ -17,8 +18,8 @@ const FAR = 4000;
 export interface LevelView {
   /** Paints the checkpoint flags: reached ones turn green. */
   setCheckpointReached(lastReached: number): void;
-  /** Moves the streaks that show the currents. */
-  update(dt: number): void;
+  /** Moves the streaks that show the currents, and the obstacles (`time` = race clock, in seconds). */
+  update(dt: number, time: number): void;
 }
 
 /** Draws the whole level (static) and returns handles for the parts that change. */
@@ -32,8 +33,12 @@ export function drawLevel(scene: Phaser.Scene, level: LevelData): LevelView {
 
   const flags = scene.add.graphics().setDepth(2);
   const currents = drawCurrents(scene, level);
+  const obstacles = drawObstacles(scene, level);
   const view: LevelView = {
-    update: currents,
+    update(dt, time) {
+      currents(dt);
+      obstacles(dt, time);
+    },
     setCheckpointReached(lastReached) {
       flags.clear();
       level.checkpoints.forEach((cp, i) => {

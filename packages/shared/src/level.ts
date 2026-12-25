@@ -1,3 +1,5 @@
+import type { Gator, Log, Whirlpool } from './obstacles.ts';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -58,6 +60,10 @@ export interface LevelData {
   checkpoints: Checkpoint[];
   /** Flowing water. Optional: without it the river is still. */
   currents?: Current[];
+  /** Moving obstacles, all optional (see obstacles.ts). */
+  whirlpools?: Whirlpool[];
+  logs?: Log[];
+  gators?: Gator[];
   /** The race ends when the tube center goes above this y. */
   finishY: number;
 }

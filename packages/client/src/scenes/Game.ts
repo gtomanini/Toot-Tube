@@ -8,11 +8,13 @@ import {
   type Difficulty,
   type LevelData,
   type RunEvent,
+  type SeatStats,
 } from '@toot/shared';
 import { LOOKS, drawAnimal, type AnimalLook, type Face } from '../render/animals.ts';
 import { TouchControls } from '../ui/touch.ts';
 import { levelName, t } from '../i18n.ts';
 import { Hud } from '../ui/hud.ts';
+import { Results } from '../ui/results.ts';
 import { sfx, type FartVoice } from '../audio/sfx.ts';
 import { drawRing } from '../render/ring.ts';
 import { drawLevel, makeWaveTexture, type LevelView } from '../render/level.ts';
@@ -102,8 +104,9 @@ export class GameScene extends Phaser.Scene {
   private waves!: Phaser.GameObjects.TileSprite;
   private hud!: Hud;
   private banner!: Phaser.GameObjects.Text;
-  private victory!: Phaser.GameObjects.Container;
-  private victoryText!: Phaser.GameObjects.Text;
+  private results!: Results;
+  /** Seen the race in the finished phase (online, the finish event arrives a bit before it). */
+  private sawFinished = false;
   private shownCheckpoint = -1;
   private panel: TuningPanel | null = null;
 
@@ -120,8 +123,6 @@ export class GameScene extends Phaser.Scene {
   private touch: TouchControls | null = null;
   /** Second camera that draws only the HUD, so the HUD does not shrink with the world zoom. */
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
-  /** Victory panel scale that fits the screen width. */
-  private victoryFit = 1;
 
   constructor() {
     super('game');
@@ -138,6 +139,7 @@ export class GameScene extends Phaser.Scene {
     this.puffCarry = [0, 0, 0, 0];
     this.keysDown = [false, false, false, false];
     this.shownCheckpoint = -1;
+    this.sawFinished = false;
     this.panel = null;
     this.voices = [null, null, null, null];
     this.blinkUntil = [0, 0, 0, 0];
@@ -208,15 +210,13 @@ export class GameScene extends Phaser.Scene {
       strokeThickness: 10,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(11).setAlpha(0);
 
-    this.createVictory();
-
     const cam = this.cameras.main;
     cam.setBackgroundColor('#58b4e0');
     cam.startFollow(this.raft, true, 0.08, 0.08);
     cam.centerOn(body.x, body.y);
 
     // The main camera draws the world (and zooms); the UI camera draws only the HUD.
-    const ui = [this.banner, this.victory];
+    const ui = [this.banner];
     this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
     cam.ignore(ui);
     this.uiCam.ignore(this.children.list.filter((o) => !ui.includes(o as never)));
@@ -236,6 +236,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.hud = new Hud(!!this.touch);
+    this.results = new Results();
 
     const onResize = () => this.layout();
     this.layout();
@@ -246,6 +247,7 @@ export class GameScene extends Phaser.Scene {
       this.touch?.destroy();
       this.touch = null;
       this.hud.destroy();
+      this.results.destroy();
       this.stopVoices();
       this.driver.destroy();
     });
@@ -262,7 +264,9 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.driver.update(dt, this.keysDown)) this.onRunEvent(e);
 
     // Online, a restart comes from the host: notice it by the checkpoint/phase going back.
-    if (this.driver.checkpoint() < this.shownCheckpoint || (this.victory.visible && this.driver.phase() !== 'finished')) {
+    const finished = this.driver.phase() === 'finished';
+    if (finished) this.sawFinished = true;
+    if (this.driver.checkpoint() < this.shownCheckpoint || (this.sawFinished && !finished)) {
       this.afterRestart();
     }
     if (this.driver.checkpoint() > this.shownCheckpoint) {
@@ -274,7 +278,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePuffs(dt);
     this.updateRipples(dt);
     this.updatePoops(dt);
-    this.levelView.update(dt);
+    this.levelView.update(dt, this.driver.drawTimeMs() / 1000);
 
     const view = this.cameras.main.worldView;
     this.waves.setPosition(view.x - WAVES_MARGIN, view.y - WAVES_MARGIN);
@@ -313,7 +317,7 @@ export class GameScene extends Phaser.Scene {
         this.stopVoices();
         sfx.pop();
         this.popBurst(e.x, e.y);
-        this.showBanner(t().popBanner, '#f2a5b4');
+        this.showBanner(e.cause === 'gator' ? t().gatorBanner : t().popBanner, '#f2a5b4');
         this.cameras.main.shake(220, 0.008);
         break;
       case 'respawn': {
@@ -332,7 +336,7 @@ export class GameScene extends Phaser.Scene {
       case 'finish':
         this.stopVoices();
         sfx.victory();
-        this.showVictory(e.timeMs);
+        this.showResults(e.timeMs, e.stats);
         break;
       default:
         break;
@@ -340,9 +344,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private afterRestart() {
+    this.sawFinished = false;
     this.shownCheckpoint = -1;
     this.levelView.setCheckpointReached(-1);
-    this.victory.setVisible(false);
+    this.results.hide();
     const b = this.driver.body();
     this.cameras.main.centerOn(b.x, b.y);
   }
@@ -430,8 +435,6 @@ export class GameScene extends Phaser.Scene {
     const small = width < 700 || height < 500;
     this.banner.setFontSize(small ? 32 : 44);
     this.banner.setPosition(width / 2, height * 0.3);
-    this.victoryFit = Math.min(1, width / 480);
-    this.victory.setPosition(width / 2, height / 2).setScale(this.victoryFit);
   }
 
   private showBanner(text: string, color: string) {
@@ -441,39 +444,20 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: this.banner, alpha: 0, delay: 700, duration: 400 });
   }
 
-  private createVictory() {
-    const bg = this.add.rectangle(0, 0, 440, 230, 0x2b2d42, 0.92).setStrokeStyle(4, 0xf4f1ea);
-    const title = this.add.text(0, -70, t().youMadeIt, {
-      fontFamily: TEXT_FONT,
-      fontSize: '36px',
-      fontStyle: 'bold',
-      color: '#8fe3b0',
-    }).setOrigin(0.5);
-    this.victoryText = this.add.text(0, 20, '', {
-      fontFamily: TEXT_FONT,
-      fontSize: '18px',
-      color: '#f4f1ea',
-      align: 'center',
-      lineSpacing: 6,
-    }).setOrigin(0.5);
-    this.victory = this.add.container(0, 0, [bg, title, this.victoryText])
-      .setScrollFactor(0).setDepth(12).setVisible(false);
-  }
-
-  private showVictory(timeMs: number) {
+  private showResults(timeMs: number, stats: readonly SeatStats[]) {
     const previous = this.loadBest();
     const isBest = previous === null || timeMs < previous;
     if (isBest) this.saveBest(timeMs);
-    this.victoryText.setText([
-      `${t().time}: ${formatTime(timeMs)}${isBest ? `   ${t().newBest}` : ''}`,
-      `${t().pops}: ${this.driver.pops()}   ${t().difficulty}: ${t().difficulties[this.driver.difficulty()]}`,
-      '',
-      this.touch
+    this.results.show({
+      timeText: formatTime(timeMs),
+      isBest,
+      pops: this.driver.pops(),
+      difficultyLabel: t().difficulties[this.driver.difficulty()],
+      rows: this.driver.results(stats),
+      hint: this.touch
         ? this.driver.canRestart() ? t().tapRestart : t().waitingHost
         : this.driver.victoryHint(),
-    ]);
-    this.victory.setVisible(true).setScale(0.8 * this.victoryFit);
-    this.tweens.add({ targets: this.victory, scale: this.victoryFit, duration: 250, ease: 'Back.Out' });
+    });
   }
 
   private bestKey() {

@@ -16,6 +16,8 @@ export const SEAT_KEYS = ['W', 'D', 'S', 'A'] as const satisfies readonly string
 
 export * from './config.ts';
 export * from './level.ts';
+export * from './obstacles.ts';
+export * from './stats.ts';
 export * from './physics.ts';
 export * from './run.ts';
 export * from './seats.ts';

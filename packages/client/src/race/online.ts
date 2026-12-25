@@ -3,19 +3,22 @@ import {
   levelById,
   RACE_EVENT,
   SEAT_KEYS,
+  seatLookIndices,
   type Difficulty,
   type RaceEventMessage,
   type RaftBody,
   type RoomStateView,
   type RunEvent,
   type RunPhase,
+  type SeatStats,
 } from '@toot/shared';
 import { playerName, t } from '../i18n.ts';
 import type { GameRoom } from '../net.ts';
 import type { KeyHint } from '../ui/hud.ts';
 import type { RaceDriver, SeatView } from './driver.ts';
 import { seatLooks } from '../render/looks.ts';
-import type { AnimalLook } from '../render/animals.ts';
+import { LOOKS, type AnimalLook } from '../render/animals.ts';
+import type { ResultRow } from '../ui/results.ts';
 import type { VoiceChat } from '../voice/voice.ts';
 
 /** How far behind the newest server state we draw, so we always have two states to blend. */
@@ -24,6 +27,7 @@ const MAX_SNAPSHOTS = 20;
 
 interface Snapshot {
   t: number;
+  timeMs: number;
   x: number;
   y: number;
   angle: number;
@@ -42,6 +46,7 @@ export class OnlineDriver implements RaceDriver {
   private events: RunEvent[] = [];
   private sent = [false, false, false, false];
   private localHeld = [false, false, false, false];
+  private poseTimeMs = 0;
   private pose: RaftBody = { x: 0, y: 0, angle: 0, vx: 0, vy: 0, va: 0 };
   private unsubscribeEvents: () => void;
   private readonly onState = () => this.pushSnapshot();
@@ -63,7 +68,7 @@ export class OnlineDriver implements RaceDriver {
   private pushSnapshot() {
     const r = this.state.raft;
     if (!r) return;
-    this.snapshots.push({ t: performance.now(), x: r.x, y: r.y, angle: r.angle, vx: r.vx, vy: r.vy, va: r.va });
+    this.snapshots.push({ t: performance.now(), timeMs: this.state.timeMs, x: r.x, y: r.y, angle: r.angle, vx: r.vx, vy: r.vy, va: r.va });
     if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
   }
 
@@ -91,6 +96,7 @@ export class OnlineDriver implements RaceDriver {
     const snaps = this.snapshots;
     if (snaps.length === 0) {
       const r = this.state.raft;
+      this.poseTimeMs = this.state.timeMs;
       Object.assign(this.pose, { x: r.x, y: r.y, angle: r.angle, vx: r.vx, vy: r.vy, va: r.va });
       return;
     }
@@ -108,6 +114,7 @@ export class OnlineDriver implements RaceDriver {
     const span = b.t - a.t;
     const k = span > 0 ? Math.min(1, Math.max(0, (target - a.t) / span)) : 1;
     const lerp = (p: number, q: number) => p + (q - p) * k;
+    this.poseTimeMs = lerp(a.timeMs, b.timeMs);
     this.pose.x = lerp(a.x, b.x);
     this.pose.y = lerp(a.y, b.y);
     this.pose.angle = lerp(a.angle, b.angle);
@@ -119,6 +126,7 @@ export class OnlineDriver implements RaceDriver {
   body() { return this.pose; }
   phase() { return this.state.runPhase as RunPhase; }
   timeMs() { return this.state.timeMs; }
+  drawTimeMs() { return this.poseTimeMs; }
   checkpoint() { return this.state.checkpoint; }
   pops() { return this.state.pops; }
   level() { return levelById(this.state.levelId); }
@@ -150,6 +158,29 @@ export class OnlineDriver implements RaceDriver {
       : [{ key: 'Esc', label: t().leave }];
     if (this.voice?.joined) hints.push({ key: 'V', label: this.voice.isMicMuted ? t().micOff : t().micOn, off: this.voice.isMicMuted });
     return { room: this.room.roomId, players: this.state.players.size, keys, hints };
+  }
+
+  results(stats: readonly SeatStats[]): ResultRow[] {
+    const owners = Array.from(this.state.seats).map((s) => s.owner);
+    const ids = [...new Set(owners.filter(Boolean))];
+    if (ids.length < 2) {
+      // One player holds all the seats: compare the animals instead.
+      const looks = seatLookIndices(owners, (id) => this.state.players.get(id)?.look);
+      return stats.map((s, i) => ({ name: LOOKS[looks[i]!]?.name ?? '', look: looks[i]!, me: false, stats: s }));
+    }
+    return ids.map((id) => {
+      const total: SeatStats = { fartSeconds: 0, distance: 0, bumps: 0, pops: 0 };
+      owners.forEach((owner, i) => {
+        const s = stats[i];
+        if (owner !== id || !s) return;
+        total.fartSeconds += s.fartSeconds;
+        total.distance += s.distance;
+        total.bumps += s.bumps;
+        total.pops += s.pops;
+      });
+      const player = this.state.players.get(id);
+      return { name: playerName(player?.name ?? ''), look: player?.look ?? 0, me: id === this.room.sessionId, stats: total };
+    });
   }
 
   victoryHint() {

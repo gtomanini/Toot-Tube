@@ -274,6 +274,18 @@ Each stage ends with something playable and verifiable.
   for a free path that keeps clear of hazards, then an autopilot that farts along that path
   with the real physics and must finish on every difficulty.
 
+### Extra — Moving obstacles and scoreboard ✅
+- Whirlpools, logs and alligators (`whirlpools`, `logs`, `gators` in the level JSON,
+  [obstacles.ts](packages/shared/src/obstacles.ts)). Their position is a function of the race
+  clock, so nothing extra is synced; the client draws them at the same interpolated time as the
+  tube. Used in Pebble Run, Thorn Lagoon, Gassy Gauntlet, Pinball Pond, Beaver Dams and The
+  Long Toot. `check:levels` also checks their placement, and its autopilot dodges alligators.
+- Scoreboard ([stats.ts](packages/shared/src/stats.ts), [results.ts](packages/client/src/ui/results.ts)):
+  the simulation splits the tube's speed into the share each seat gave it, and blames a hit or
+  pop on the seat with the largest share going into the obstacle. Stats are per seat, sent with
+  the `finish` event, and added up per player. When a player leaves mid-race, their seats start
+  from zero for the new owner.
+
 ### Stage 5 — Difficulties
 - Easy, Normal, Hard (angled farts) and Chaos (angled farts + slippery water + more hazards),
   chosen by the host in the lobby.
@@ -293,7 +305,6 @@ Each stage ends with something playable and verifiable.
 ## 5. Out of the MVP (ideas for later)
 
 - Gamepad support
-- Whirlpools, moving logs, alligators
 - Emotes and quick pings ("me!", "wait!")
 - Best-time leaderboard per level
 - More animals and accessories (hats, glasses)
